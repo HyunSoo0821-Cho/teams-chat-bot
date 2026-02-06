@@ -1,39 +1,30 @@
-# 핵심 데이터 및 라이브러리
-numpy==1.26.4
+# --- 핵심 프레임워크 ---
+langchain
+langchain-community
+langchain-core
+langchain-text-splitters
+langchain-huggingface
+langchain-pinecone
+
+# --- 벡터 데이터베이스 ---
+pinecone
+
+# --- 문서 로딩 및 처리 ---
+unstructured
+pypdf
+markdown
+
+# --- AI 모델 및 임베딩 ---
+huggingface-hub
+sentence-transformers
+
+# --- 필수 유틸리티 ---
+python-dotenv
+numpy
 pandas
-PyYAML==6.0.1
-requests==2.31.0
-urllib3==2.0.7
-certifi==2023.11.17
-chardet==5.2.0
-idna==3.6
+requests
+PyYAML
 
-# 텍스트 및 템플릿 처리
-Jinja2==3.1.2
-MarkupSafe==2.1.5
-Babel==2.10.3
-packaging==25.0
-
-# 개발 및 터미널 도구
-click==8.1.6
-colorama==0.4.6
-rich==13.7.1
-platformdirs==4.3.7
-psutil==7.0.0
-typing_extensions==4.10.0
-
-# 주피터 및 인터렉티브 환경 (필요 없으면 삭제 가능)
-ipykernel==6.29.5
-ipython==9.1.0
-jupyter_client==8.6.3
-jupyter_core==5.7.2
-traitlets==5.14.3
-pyzmq==26.4.0
-tornado==6.4.2
-
-# 유틸리티
-python-dateutil==2.9.0.post0
-pytz==2024.1
-six==1.16.0
-attrs==23.2.0
-jsonschema==4.10.3
+# --- (선택) 주피터 노트북 환경 ---
+ipykernel
+ipython
