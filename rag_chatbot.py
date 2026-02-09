@@ -9,8 +9,9 @@ from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_pinecone import PineconeVectorStore
 
 # 테스트용 더미 LLM (프로덕션: ChatOpenAI로 교체)
-from langchain_community.llms import FakeListLLM
+# from langchain_community.llms import FakeListLLM
 # from langchain_openai import ChatOpenAI (개인 키 사용 예정)
+from langchain_ollama import ChatOllama
 
 load_dotenv()
 
@@ -48,6 +49,7 @@ template = """
 당신은 사내 규정 안내 봇입니다. 
 아래 [참고 문서]에 있는 내용만 가지고 대답하세요.
 문서 내용이 없거나 빈칸이면 반드시 "죄송합니다. 제공된 문서에는 해당 내용이 없습니다."라고 답하세요.
+강조를 사용할 때에는 **로 강조하지 말고 Bold체로 답변하세요
 
 [참고 문서]
 {context}
@@ -58,8 +60,10 @@ template = """
 prompt = PromptTemplate.from_template(template)
 
 # --- 4. LLM 설정 ---
-llm = FakeListLLM(responses=["(LLM이 연결되면 답변이 생성됩니다.)"])
+# llm = FakeListLLM(responses=["(LLM이 연결되면 답변이 생성됩니다.)"])
 # llm = ChatOpenAI(model="gpt-4o-mini", api_key="sk-...")
+print("로컬 LLM(Ollama)을 불러오는 중입니다...")
+llm = ChatOllama(model="qwen3:8b")
 
 # --- 5. 채봇 함수 ---
 # 문서 검색 → LLM 답변 생성
@@ -81,9 +85,11 @@ if __name__ == "__main__":
     # Test 1: 정답이 있는 질문 (예상 유사도: 0.86 이상 → 채택)
     ask_chatbot("회의실 예약은 어떻게 해?")
     ask_chatbot("프로필 사진 가이드라인 알려줘")
+    ask_chatbot("회사 복지 혜택에는 어떤 것들이 있어?")
     
     print("\n" + "="*50)
 
     # Test 2: 정답이 없는 질문 (예상 유사도: 0.83 이하 → 제외)
     ask_chatbot("재택 근무 규정이 뭐야?") 
     ask_chatbot("우리 회사의 핵심 가치는?")
+    ask_chatbot("신입사원 교육은 어떻게 진행돼?")
