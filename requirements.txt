@@ -24,3 +24,9 @@ numpy
 pandas
 requests
 PyYAML
+
+# --- 봇 프레임워크 ---
+fastapi
+uvicorn
+botbuilder-core
+botbuilder-integration-aiohttp

@@ -1,17 +1,16 @@
 import os
 from dotenv import load_dotenv
+from langchain_huggingface import HuggingFaceEmbeddings
+from langchain_pinecone import PineconeVectorStore
 
 from langchain_core.prompts import PromptTemplate
 from langchain_core.runnables import RunnablePassthrough
 from langchain_core.output_parsers import StrOutputParser
 
-from langchain_huggingface import HuggingFaceEmbeddings
-from langchain_pinecone import PineconeVectorStore
-
-# 테스트용 더미 LLM (프로덕션: ChatOpenAI로 교체)
-# from langchain_community.llms import FakeListLLM
+# 테스트용 더미 LLM (프로덕션: ChatOpenAI/ALAN 으로 교체)
+from langchain_community.llms import FakeListLLM
 # from langchain_openai import ChatOpenAI (개인 키 사용 예정)
-from langchain_ollama import ChatOllama
+# from langchain_ollama import ChatOllama
 
 load_dotenv()
 
@@ -63,12 +62,12 @@ template = """
 prompt = PromptTemplate.from_template(template)
 
 # --- 4. LLM 설정 ---
-# llm = FakeListLLM(responses=["(LLM이 연결되면 답변이 생성됩니다.)"])
+llm = FakeListLLM(responses=["(LLM이 연결되면 답변이 생성됩니다.)"])
 # llm = ChatOpenAI(model="gpt-4o-mini", api_key="sk-...")
-print("로컬 LLM(Ollama)을 불러오는 중입니다...")
-llm = ChatOllama(model="qwen3:8b")
+# print("로컬 LLM(Ollama)을 불러오는 중입니다...")
+# llm = ChatOllama(model="qwen3:8b")
 
-# --- 5. 채봇 함수 ---
+# --- 5. 챗봇 함수 ---
 # 문서 검색 → LLM 답변 생성
 def ask_chatbot(query):
     context_text = retrieve_with_threshold(query)
@@ -81,6 +80,17 @@ def ask_chatbot(query):
     chain = (prompt | llm | StrOutputParser())
     response = chain.invoke({"context": context_text, "question": query})
     print(f"Bot: {response}")
+
+# 서버용 함수: print하지 않고 text를 return
+def get_rag_response(query):
+    context_text = retrieve_with_threshold(query)
+    
+    if context_text is None:
+        return "죄송합니다. 사내 규정 문서에서 관련 내용을 찾을 수 없습니다."
+    
+    chain = (prompt | llm | StrOutputParser())
+    response = chain.invoke({"context": context_text, "question": query})
+    return response
 
 if __name__ == "__main__":
     print("--- 챗봇 테스트 시작 (Threshold: 0.85) ---")

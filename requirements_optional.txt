@@ -5,8 +5,3 @@ ipython
 # --- (선택) 로컬 LLM (추후 대체될수 있음) ---
 langchain_ollama
 
-# --- (선택) 봇 프레임워크 통합 ---
-fastapi
-uvicorn
-botbuilder-core
-botbuilder-integration-aiohttp
