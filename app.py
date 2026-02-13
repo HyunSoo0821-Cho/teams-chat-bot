@@ -13,7 +13,7 @@ from botbuilder.schema import Activity
 from bot import MyBot
 
 # [추가] RAG 엔진 함수 직접 가져오기 (테스트용)
-from rag_chatbot_v1 import get_rag_response
+from rag_chatbot import get_rag_response
 
 # 1. 봇 설정
 SETTINGS = BotFrameworkAdapterSettings("", "")
