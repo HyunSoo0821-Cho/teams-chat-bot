@@ -17,11 +17,9 @@ from rag_chatbot import get_rag_response
 
 APP_ID = os.environ.get("MICROSOFT_APP_ID", "")
 # APP_PASSWORD = os.environ.get("MICROSOFT_APP_PASSWORD", "")
-SETTINGS = BotFrameworkAdapterSettings(APP_ID, "")
-ADAPTER = BotFrameworkAdapter(SETTINGS)
 
 # 1. 봇 설정
-SETTINGS = BotFrameworkAdapterSettings("", "")
+SETTINGS = BotFrameworkAdapterSettings(APP_ID, "")
 ADAPTER = BotFrameworkAdapter(SETTINGS)
 
 # 2. 봇 객체 생성
