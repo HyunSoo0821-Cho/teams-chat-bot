@@ -34,7 +34,8 @@ print(f"'{index_name}' 인덱스 준비 완료!")
 
 # 3. 임베딩 모델 설정
 print("임베딩 모델 로드 중...")
-embeddings = HuggingFaceEmbeddings(model_name="intfloat/multilingual-e5-small")
+# embeddings = HuggingFaceEmbeddings(model_name="intfloat/multilingual-e5-small")
+embeddings = HuggingFaceEmbeddings(model_name="sentence-transformers/all-MiniLM-L6-v2")
 
 # 4. Pinecone에 데이터 업로드 (Upsert)
 print(f"Pinecone에 {len(chunked_docs)}개의 데이터 업로드 시작...")

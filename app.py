@@ -20,6 +20,7 @@ APP_ID = os.environ.get("MICROSOFT_APP_ID", "")
 
 # 1. 봇 설정
 SETTINGS = BotFrameworkAdapterSettings(APP_ID, "")
+# SETTINGS = BotFrameworkAdapterSettings(APP_ID, APP_PASSWORD)
 ADAPTER = BotFrameworkAdapter(SETTINGS)
 
 # 2. 봇 객체 생성
@@ -49,20 +50,20 @@ async def messages(req: Request):
         traceback.print_exc()
         return Response(status_code=500)
 
-# [추가] 브라우저나 스크립트에서 바로 테스트할 수 있는 간편 경로
+# 5. 간편 테스트 경로 (RAG 엔진만 단독 테스트)
 @app.get("/api/test")
 async def test_endpoint(query: str):
     """
     Teams 없이 RAG 엔진만 테스트하는 경로입니다.
     사용법: http://localhost:3978/api/test?query=회의실예약
     """
-    print(f"🧪 테스트 요청 수신: {query}")
+    print(f"테스트 요청 수신: {query}")
     try:
-        # RAG 엔진 호출
         bot_reply = get_rag_response(query)
         return {"status": "success", "query": query, "reply": bot_reply}
     except Exception as e:
         return {"status": "error", "message": str(e)}
+    
 
 if __name__ == "__main__":
     import uvicorn
