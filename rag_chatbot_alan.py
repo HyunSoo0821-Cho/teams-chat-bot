@@ -5,6 +5,7 @@ from langchain_pinecone import PineconeVectorStore
 
 # AlanClient 임포트
 from alan_api import AlanClient
+from rag_chatbot_v1 import retrieve_with_threshold
 
 load_dotenv()
 
@@ -22,41 +23,52 @@ vector_store = PineconeVectorStore.from_existing_index(
 alan_bot = AlanClient()
 
 # --- 3. 검색 함수 ---
-# 임베딩 함수가 달라짐에 따라 유사도 임계값을 낮춤
-# get 방식의 URL 길이 제한 때문에 k=2로 줄임
-# k-2는 너무 검색량이 적어 질문 내용을 잘 찾지 못함. 
-# 이에 k=5로 늘리되 앞부분 300자씩만 잘라서 보내는 방식으로 변경 
-def retrieve_with_threshold(query, k=20, threshold=0.22):
+# 이슈 1. 이전 0.85의 임곗값이 너무 높아 어떤 문서도 해당 임곗값 기준을 넘지 못함
+# 해결 1. 임베딩 함수가 달라짐에 따라 유사도 임계값을 낮춤 (0.85 -> 0.2)
+
+# 이슈 2. 앨런 API가 기본으로 질문을 보내는 get 방식이 URL 길이 제한이 걸림
+#          이는 검색된 문서를 그대로 쿼리에 넣어 보내는 방식이기 때문.
+# 해결 2. k=2로 검색하여 문서 양을 줄여 URL의 길이를 조절함
+
+# 이슈 3. k-2는 너무 검색량이 적어 질문 내용을 잘 찾지 못함.
+# 해결 3. 이에 k=4~20으로 늘리되 앞부분 300자씩만 잘라서 보내는 방식으로 변경 
+
+# 이슈 4. [지시] -> [문서] -> [질문] 순서로 하니 문서 길이가 길 경우 질문 내용이 생략됨
+# 해결 4. [지시] -> [질문] -> [문서] 순서로 바꾼 뒤, 문서 길이 또한 850자로 제한함.
+def retrieve_smart_budget(query, k=10, threshold=0.15, max_length=850):
     print(f"\n검색어: {query}")
     results = vector_store.similarity_search_with_score(query, k=k)
     
     valid_docs = []
-    total_length = 0
+    current_length = 0
 
     print("[검색 결과]")
     for i, (doc, score) in enumerate(results):
+        content_preview = doc.page_content[:300].replace('\n', ' ')
+        doc_text = f"[문서{i+1}] {content_preview}..."
+
         if score >= threshold:
-            content_preview = doc.page_content[:300].replace('\n', ' ')
+            # 길이 예산 확인 (850자 넘으면 중단)
+            if current_length + len(doc_text) > max_length:
+                print(f"[예산 가득 참] {current_length}자 + {len(doc_text)}자 > {max_length}자")
+                break
             
-            print(f"[Rank {i+1}] {score:.4f} | 내용: {content_preview[:30]}...")
-            
-            # 프롬프트에 넣을 텍스트 가공
-            formatted_doc = f"문서{i+1}: {content_preview}..."
-            valid_docs.append(formatted_doc)
-            total_length += len(formatted_doc)
+            print(f"[채택] {score:.4f} | {content_preview[:40]}...")
+            valid_docs.append(doc_text)
+            current_length += len(doc_text)
         else:
-            print(f"[Rank {i+1}] {score:.4f} | 내용: {content_preview[:30]}...")
+            print(f"[제외] {score:.4f} | 내용: {content_preview[:40]}...")
             
     if not valid_docs:
         return None 
     
-    print(f"선택된 문서: {len(valid_docs)}개 (총 길이 약 {total_length}자)")
+    print(f"선택된 문서: {len(valid_docs)}개 (총 길이 약 {current_length}자)")
     return "\n\n".join(valid_docs)
 
 # --- 4. 챗봇 실행 함수 ---
 def ask_alan_chatbot(query):
     # 4-1. 문서 검색
-    context_text = retrieve_with_threshold(query)
+    context_text = retrieve_smart_budget(query)
     
     if context_text is None:
         print("Bot: 죄송합니다. 사내 규정 문서에서 관련 내용을 찾을 수 없습니다.")
@@ -65,19 +77,8 @@ def ask_alan_chatbot(query):
     # 4-2. 프롬프트 구성 (Alan API에 보낼 전체 메시지)
     # Alan API가 웹 검색을 하지 않도록 제약
     # 프롬프트를 줄여 문서 내용을 최대한 담기 위해 수정
-    # full_prompt = f"""
-    #     [지시사항]
-    #     당신은 사내 규정 안내 봇입니다. 
-    #     웹 검색을 하지 말고, 오직 아래 [참고 문서]의 내용만을 바탕으로 답변하세요.
-    #     문서에 없는 내용은 "정보가 없습니다"라고 답하세요.
-
-    #     [참고 문서]
-    #     {context_text}
-
-    #     [질문]
-    #     {query}
-    #                 """
-    full_prompt = f"""아래 [내용]을 보고 질문에 답해. 정보가 없으면 "해당 정보가 없습니다"라고 답해. 검색하지 마. [내용] {context_text} [질문] {query}"""
+    # [지시]-[문서]-[질문] > [지시]-[질문]-[문서] 로 순서 변경
+    full_prompt = f"""아래 [내용]을 보고 질문에 답해. 정보가 없으면 "해당 정보가 없습니다"라고 답해. 검색하지 마. [질문] {query} [내용] {context_text}"""
 
     print(f"API 요청 전송 (길이: {len(full_prompt)}자)...")
     
@@ -88,4 +89,6 @@ def ask_alan_chatbot(query):
 
 if __name__ == "__main__":
     print("--- Alan API 기반 RAG 챗봇 테스트 ---")
-    ask_alan_chatbot("회의실 예약 방법 알려줘")
+    ask_alan_chatbot("프로필 사진 촬영은 어디서 해?")
+    ask_alan_chatbot("주차장 이용은 어떻게 해?")
+    ask_alan_chatbot("사내 핵심가치에 대해서 알려 줘.")
