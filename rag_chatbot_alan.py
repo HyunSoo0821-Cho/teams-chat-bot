@@ -5,7 +5,6 @@ from langchain_pinecone import PineconeVectorStore
 
 # AlanClient 임포트
 from alan_api import AlanClient
-from rag_chatbot_v1 import retrieve_with_threshold
 
 load_dotenv()
 

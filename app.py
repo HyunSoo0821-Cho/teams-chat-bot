@@ -12,13 +12,12 @@ from botbuilder.schema import Activity
 
 from bot import MyBot
 
-# [추가] RAG 엔진 함수 직접 가져오기 (테스트용)
-from rag_chatbot import get_rag_response
-
-APP_ID = os.environ.get("MICROSOFT_APP_ID", "")
-# APP_PASSWORD = os.environ.get("MICROSOFT_APP_PASSWORD", "")
+# [추가] rag_chatbot_alan.py에서 함수 가져오기
+from rag_chatbot_alan import get_rag_response
 
 # 1. 봇 설정
+APP_ID = os.environ.get("MICROSOFT_APP_ID", "")
+# APP_PASSWORD = os.environ.get("MICROSOFT_APP_PASSWORD", "")
 SETTINGS = BotFrameworkAdapterSettings(APP_ID, "")
 # SETTINGS = BotFrameworkAdapterSettings(APP_ID, APP_PASSWORD)
 ADAPTER = BotFrameworkAdapter(SETTINGS)
