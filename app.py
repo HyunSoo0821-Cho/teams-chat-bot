@@ -15,6 +15,11 @@ from bot import MyBot
 # [추가] RAG 엔진 함수 직접 가져오기 (테스트용)
 from rag_chatbot import get_rag_response
 
+APP_ID = os.environ.get("MICROSOFT_APP_ID", "")
+# APP_PASSWORD = os.environ.get("MICROSOFT_APP_PASSWORD", "")
+SETTINGS = BotFrameworkAdapterSettings(APP_ID, "")
+ADAPTER = BotFrameworkAdapter(SETTINGS)
+
 # 1. 봇 설정
 SETTINGS = BotFrameworkAdapterSettings("", "")
 ADAPTER = BotFrameworkAdapter(SETTINGS)
