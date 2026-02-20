@@ -1,5 +1,4 @@
 import os
-import re
 from urllib.parse import unquote
 from langchain_community.document_loaders import UnstructuredMarkdownLoader
 from langchain_community.document_loaders import PyPDFLoader

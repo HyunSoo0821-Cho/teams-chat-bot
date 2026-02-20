@@ -48,14 +48,14 @@ if not hf_api_token:
 # embeddings = HuggingFaceEmbeddings(model_name="intfloat/multilingual-e5-small")
 # embeddings = HuggingFaceEmbeddings(model_name="sentence-transformers/all-MiniLM-L6-v2")
 embeddings = HuggingFaceEndpointEmbeddings(
-    model="intfloat/multilingual-e5-small",
-    task="feature-extraction",
+    # model="intfloat/multilingual-e5-small",
+    model="sentence-transformers/all-MiniLM-L6-v2",
     huggingfacehub_api_token=hf_api_token
 )
 
 # 3-3. API 서버 예열 (Wake-up)
-print("허깅페이스 API 서버 예열(Wake-up) 중... (최대 20초 대기)")
-max_retries = 3
+print("허깅페이스 API 서버 예열(Wake-up) 중... (최대 1시간 대기)")
+max_retries = 360
 for attempt in range(max_retries):
     try:
         # 가짜 텍스트를 하나 보내서 서버가 정상적으로 숫자를 뱉어내는지 테스트합니다.

@@ -1,7 +1,5 @@
 import os
-import sys
 import traceback
-from datetime import datetime
 
 from fastapi import FastAPI, Request, Response
 from botbuilder.core import (
