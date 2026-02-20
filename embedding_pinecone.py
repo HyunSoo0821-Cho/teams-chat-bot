@@ -4,10 +4,8 @@ from dotenv import load_dotenv
 
 from pinecone import Pinecone, ServerlessSpec
 
-from langchain_community.embeddings import HuggingFaceInferenceAPIEmbeddings
+from langchain_community.embeddings import HuggingFaceEndpointEmbeddings
 from langchain_pinecone import PineconeVectorStore 
-from langchain_community.document_loaders import DirectoryLoader
-from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 from data_loader import get_chunked_documents 
 
@@ -49,10 +47,27 @@ if not hf_api_token:
 # 3-2. 로컬 임베딩 대신 허깅페이스 API 임베딩 사용
 # embeddings = HuggingFaceEmbeddings(model_name="intfloat/multilingual-e5-small")
 # embeddings = HuggingFaceEmbeddings(model_name="sentence-transformers/all-MiniLM-L6-v2")
-embeddings = HuggingFaceInferenceAPIEmbeddings(
-    api_key=hf_api_token,
-    model_name="intfloat/multilingual-e5-small"
+embeddings = HuggingFaceEndpointEmbeddings(
+    model="intfloat/multilingual-e5-small",
+    task="feature-extraction",
+    huggingfacehub_api_token=hf_api_token
 )
+
+# 3-3. API 서버 예열 (Wake-up)
+print("허깅페이스 API 서버 예열(Wake-up) 중... (최대 20초 대기)")
+max_retries = 3
+for attempt in range(max_retries):
+    try:
+        # 가짜 텍스트를 하나 보내서 서버가 정상적으로 숫자를 뱉어내는지 테스트합니다.
+        test_vector = embeddings.embed_query("테스트 문장입니다.")
+        print(f"API 정상 작동 확인! (벡터 차원: {len(test_vector)})")
+        break
+    except Exception as e:
+        print(f"서버가 준비 중입니다... (시도 {attempt+1}/{max_retries})")
+        time.sleep(10)
+else:
+    print("허깅페이스 서버가 아직 깨어나지 않았거나 혼잡합니다. 잠시 후 다시 실행해 주세요.")
+    exit()
 
 # 4. Pinecone에 데이터 업로드 (Upsert)
 print(f"Pinecone에 {len(chunked_docs)}개의 데이터 업로드 시작...")
