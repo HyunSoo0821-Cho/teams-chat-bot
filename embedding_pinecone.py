@@ -4,7 +4,7 @@ from dotenv import load_dotenv
 
 from pinecone import Pinecone, ServerlessSpec
 
-from langchain_community.embeddings import HuggingFaceEndpointEmbeddings
+from langchain_huggingface import HuggingFaceEndpointEmbeddings
 from langchain_pinecone import PineconeVectorStore 
 
 from data_loader import get_chunked_documents 
