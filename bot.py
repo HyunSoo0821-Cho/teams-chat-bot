@@ -1,6 +1,6 @@
 from botbuilder.core import ActivityHandler, TurnContext
 from botbuilder.schema import ChannelAccount
-from rag_chatbot import get_rag_response  # 아까 만든 함수 Import
+from rag_chatbot_alan import get_rag_response
 
 class MyBot(ActivityHandler):
     # 1. 메시지가 들어왔을 때 실행되는 함수

@@ -69,7 +69,7 @@ def retrieve_smart_budget(query, k=10, threshold=0.15, max_length=850):
     return "\n\n".join(valid_docs)
 
 # --- 4. 챗봇 실행 함수 ---
-def ask_alan_chatbot(query):
+def get_rag_response(query):
     # 4-1. 문서 검색
     context_text = retrieve_smart_budget(query)
     
@@ -89,9 +89,11 @@ def ask_alan_chatbot(query):
     # (참고: context_text가 너무 길면 URL 길이 제한 에러가 날 수 있음)
     response = alan_bot.ask(full_prompt)    
     print(f"Bot: {response}")
+    
+    return response
 
 if __name__ == "__main__":
     print("--- Alan API 기반 RAG 챗봇 테스트 ---")
-    ask_alan_chatbot("프로필 사진 촬영은 어디서 해?")
-    ask_alan_chatbot("주차장 이용은 어떻게 해?")
-    ask_alan_chatbot("사내 핵심가치에 대해서 알려 줘.")
+    get_rag_response("프로필 사진 촬영은 어디서 해?")
+    get_rag_response("주차장 이용은 어떻게 해?")
+    get_rag_response("사내 핵심가치에 대해서 알려 줘.")
