@@ -74,8 +74,9 @@ def get_rag_response(query):
     context_text = retrieve_smart_budget(query)
     
     if context_text is None:
-        print("Bot: 죄송합니다. 사내 규정 문서에서 관련 내용을 찾을 수 없습니다.")
-        return
+        error_message = "죄송합니다. 사내 규정 문서에서 관련 내용을 찾을 수 없습니다."
+        print(f"Bot: {error_message}")
+        return error_message
 
     # 4-2. 프롬프트 구성 (Alan API에 보낼 전체 메시지)
     # Alan API가 웹 검색을 하지 않도록 제약
@@ -89,11 +90,12 @@ def get_rag_response(query):
     # (참고: context_text가 너무 길면 URL 길이 제한 에러가 날 수 있음)
     response = alan_bot.ask(full_prompt)    
     print(f"Bot: {response}")
-    
     return response
 
 if __name__ == "__main__":
     print("--- Alan API 기반 RAG 챗봇 테스트 ---")
+    get_rag_response("회의실 예약은 어떻게 해?")
+    get_rag_response("포상휴가에 대해서 알려 줘.")
     get_rag_response("프로필 사진 촬영은 어디서 해?")
     get_rag_response("주차장 이용은 어떻게 해?")
     get_rag_response("사내 핵심가치에 대해서 알려 줘.")
