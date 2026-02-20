@@ -1,10 +1,16 @@
 import os
 import time
-from pinecone import Pinecone, ServerlessSpec
 from dotenv import load_dotenv
-from langchain_huggingface import HuggingFaceEmbeddings
+
+from pinecone import Pinecone, ServerlessSpec
+
+from langchain_community.embeddings import HuggingFaceInferenceAPIEmbeddings
 from langchain_pinecone import PineconeVectorStore 
+from langchain_community.document_loaders import DirectoryLoader
+from langchain_text_splitters import RecursiveCharacterTextSplitter
+
 from data_loader import get_chunked_documents 
+
 load_dotenv()
 
 # 1. 데이터를 먼저 가져옵니다 (data_loader.py 실행됨)
@@ -34,8 +40,19 @@ print(f"'{index_name}' 인덱스 준비 완료!")
 
 # 3. 임베딩 모델 설정
 print("임베딩 모델 로드 중...")
+
+# 3-1. 허깅페이스 API 토큰 확인
+hf_api_token = os.environ.get("HUGGINGFACEHUB_API_TOKEN")
+if not hf_api_token:
+    raise ValueError("HUGGINGFACEHUB_API_TOKEN이 설정되지 않았습니다.")
+
+# 3-2. 로컬 임베딩 대신 허깅페이스 API 임베딩 사용
 # embeddings = HuggingFaceEmbeddings(model_name="intfloat/multilingual-e5-small")
-embeddings = HuggingFaceEmbeddings(model_name="sentence-transformers/all-MiniLM-L6-v2")
+# embeddings = HuggingFaceEmbeddings(model_name="sentence-transformers/all-MiniLM-L6-v2")
+embeddings = HuggingFaceInferenceAPIEmbeddings(
+    api_key=hf_api_token,
+    model_name="intfloat/multilingual-e5-small"
+)
 
 # 4. Pinecone에 데이터 업로드 (Upsert)
 print(f"Pinecone에 {len(chunked_docs)}개의 데이터 업로드 시작...")

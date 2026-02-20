@@ -1,6 +1,6 @@
 import os
 from dotenv import load_dotenv
-from langchain_huggingface import HuggingFaceEmbeddings
+from langchain_community.embeddings import HuggingFaceInferenceAPIEmbeddings
 from langchain_pinecone import PineconeVectorStore
 
 # AlanClient 임포트
@@ -8,13 +8,14 @@ from alan_api import AlanClient
 
 load_dotenv()
 
-# --- 1. Pinecone 설정 ---
-index_name = "est-chatbot-index"
-print("임베딩 모델(MiniLM) 로드 중...")
-embeddings = HuggingFaceEmbeddings(model_name="sentence-transformers/all-MiniLM-L6-v2")
+# --- 1. Pinecone 및 임베딩 모델 설정 ---
+embeddings = HuggingFaceInferenceAPIEmbeddings(
+    api_key=os.environ.get("HUGGINGFACEHUB_API_TOKEN"),
+    model_name="sentence-transformers/all-MiniLM-L6-v2"
+)
 
 vector_store = PineconeVectorStore.from_existing_index(
-    index_name=index_name,
+    index_name="est-chatbot-index",
     embedding=embeddings
 )
 

@@ -82,7 +82,7 @@ def get_chunked_documents():
     
     return chunked_docs
 
-# 이 파일만 단독으로 실행할 때만 동작하도록 설정
+# 이 파일만 단독으로 실행할 때만 동작하도록 설정, docs 앞부분 출력
 if __name__ == "__main__":
     docs = get_chunked_documents()
     if docs:
