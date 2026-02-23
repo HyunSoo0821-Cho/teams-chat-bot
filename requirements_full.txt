@@ -1,0 +1,31 @@
+# 프레임워크
+langchain==1.2.10
+langchain-community==0.4.1
+langchain-core==1.2.11
+langchain-huggingface==1.2.0
+langchain-pinecone==0.2.13
+langchain-text-splitters==1.1.0
+
+# 벡터 DB
+pinecone==7.3.0
+
+# 임베딩 (CPU 전용)
+sentence-transformers==5.2.2
+huggingface_hub==0.36.2
+
+# 문서 처리
+unstructured==0.18.32
+pypdf==6.7.0
+markdown
+
+# 봇/서버
+fastapi==0.128.8
+uvicorn==0.40.0
+botbuilder-core==4.17.1
+botbuilder-integration-aiohttp==4.17.1
+
+# 유틸
+python-dotenv==1.2.1
+pydantic==2.12.5
+requests==2.32.5
+PyYAML==6.0.3

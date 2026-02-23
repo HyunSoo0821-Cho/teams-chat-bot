@@ -1,0 +1,6 @@
+# --- (선택) 주피터 노트북 환경 ---
+ipykernel
+ipython
+
+# --- (선택) 로컬 LLM (추후 대체될수 있음) ---
+langchain_ollama
