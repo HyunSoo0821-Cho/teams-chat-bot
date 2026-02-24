@@ -1,0 +1,54 @@
+{
+    "$schema": "https://developer.microsoft.com/en-us/json-schemas/teams/v1.16/MicrosoftTeams.schema.json",
+    "manifestVersion": "1.16",
+    "version": "1.0.0",
+    "id": "c62e5306-6086-4c48-932d-944654515557",
+    "packageName": "com.estsoft.ragbot",
+    "developer": {
+        "name": "EST_LAB",
+        "websiteUrl": "https://www.estsoft.ai",
+        "privacyUrl": "https://www.estsoft.ai",
+        "termsOfUseUrl": "https://www.estsoft.ai"
+    },
+    "icons": {
+        "color": "color.png",
+        "outline": "outline.png"
+    },
+    "name": {
+        "short": "EST 규정 봇",
+        "full": "EST 사내 규정 안내 챗봇"
+    },
+    "description": {
+        "short": "사내 규정을 안내합니다.",
+        "full": "사내 규정, 복지, 시설 이용 방법에 대해 질문해 보세요."
+    },
+    "accentColor": "#6264A7",
+    "bots": [
+        {
+            "botId": "1b515083-a700-42ce-96a1-65b85b59f1eb",
+            "scopes": [
+                "personal"
+            ],
+            "isNotificationOnly": false,
+            "supportsFiles": false,
+            "commandLists": [
+                {
+                    "scopes": [
+                        "personal"
+                    ],
+                    "commands": [
+                        {
+                            "title": "/도움말",
+                            "description": "사용 가능한 명령어 안내"
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "permissions": [
+        "identity",
+        "messageTeamMembers"
+    ],
+    "validDomains": []
+}
