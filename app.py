@@ -8,10 +8,9 @@ from botbuilder.core import (
 )
 from botbuilder.schema import Activity
 
-from bot import MyBot
 
-# [추가] rag_chatbot_alan.py에서 함수 가져오기
-from rag_chatbot_alan import get_rag_response
+from bot import MyBot # bot.py에서 MyBot 클래스 가져오기
+from rag_chatbot import ask_chatbot #rag_chatbot.py에서 함수 가져오기
 
 # 1. 봇 설정
 APP_ID = os.environ.get("MICROSOFT_APP_ID", "")
@@ -41,6 +40,7 @@ async def messages(req: Request):
         if response:
             return response
         return Response(status_code=201)
+    
     except Exception as exception:
         print(f"Error: {exception}")
         traceback.print_exc()
@@ -55,7 +55,7 @@ async def test_endpoint(query: str):
     """
     print(f"테스트 요청 수신: {query}")
     try:
-        bot_reply = get_rag_response(query)
+        bot_reply = ask_chatbot(query)
         return {"status": "success", "query": query, "reply": bot_reply}
     except Exception as e:
         return {"status": "error", "message": str(e)}
@@ -64,7 +64,6 @@ async def test_endpoint(query: str):
 if __name__ == "__main__":
     import uvicorn
 
-    # Render 환경변수 처리
     port = int(os.environ.get("PORT", 3978))
     # host를 0.0.0.0으로 설정하여 외부 접속 허용
     uvicorn.run(app, host="0.0.0.0", port=port)
