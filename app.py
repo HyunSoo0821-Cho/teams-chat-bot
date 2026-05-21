@@ -2,6 +2,7 @@ import os
 import logging
 from fastapi import FastAPI, Request, Response
 
+# print 대신 logging을 사용해 에러 추적과 레벨 관리가 가능하도록 변경 26.5.21
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 from botbuilder.core import (
@@ -14,6 +15,7 @@ from botbuilder.schema import Activity
 from bot import MyBot # bot.py에서 MyBot 클래스 가져오기
 from rag_chatbot import ask_chatbot #rag_chatbot.py에서 함수 가져오기
 
+# 키 없이 서버가 켜진 뒤 런타임에 실패하는 문제를 방지하기 위해 시작 시 검증 26.5.21
 def _validate_env():
     required = ["OPENAI_API_KEY", "PINECONE_API_KEY"]
     missing = [k for k in required if not os.environ.get(k)]
@@ -52,6 +54,7 @@ async def messages(req: Request):
         return Response(status_code=201)
     
     except Exception as exception:
+        # exc_info=True로 스택 트레이스까지 로그에 포함 26.5.21
         logger.error(f"Error: {exception}", exc_info=True)
         return Response(status_code=500)
 

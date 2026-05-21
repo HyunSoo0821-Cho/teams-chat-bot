@@ -10,6 +10,7 @@ class MyBot(ActivityHandler):
     async def on_message_activity(self, turn_context: TurnContext):
         user_text = turn_context.activity.text
 
+        # 텍스트 없는 메시지(파일, 이미지 등) 수신 시 예외 방지 26.5.21
         if not user_text or not user_text.strip():
             await turn_context.send_activity("질문을 입력해주세요.")
             return
@@ -17,6 +18,8 @@ class MyBot(ActivityHandler):
         await turn_context.send_activity("문서를 검색하고 답변을 작성 중입니다...")
 
         try:
+            # ask_chatbot은 동기 함수라 직접 호출 시 이벤트 루프 블로킹 발생 26.5.21
+            # to_thread로 별도 스레드에서 실행, wait_for로 30초 타임아웃 설정
             response_text = await asyncio.wait_for(
                 asyncio.to_thread(ask_chatbot, user_text),
                 timeout=30.0
