@@ -73,7 +73,7 @@ def embed_and_upload():
         return
 
     for doc in docs:
-        doc.metadata["fid"] = _file_id(doc.metadata.get["source"])
+        doc.metadata["fid"] = _file_id(doc.metadata["source"])
         doc.metadata["file_hash"] = _content_hash(doc.page_content)
 
     print("2. 텍스트 청킹(분할) 시작...")

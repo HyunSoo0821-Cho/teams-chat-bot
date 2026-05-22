@@ -1,5 +1,5 @@
 import os
-from langchain_community.document_loaders import UnstructuredMarkdownLoader, PyPDFLoader
+from langchain_community.document_loaders import TextLoader, PyPDFLoader
 from langchain_core.documents import Document
 
 def load_and_merge_data(base_dir="data"):
@@ -15,7 +15,7 @@ def load_and_merge_data(base_dir="data"):
         for md_file in md_files:
             md_path = os.path.join(root, md_file)
             try:
-                md_loader = UnstructuredMarkdownLoader(md_path)
+                md_loader = TextLoader(md_path, encoding="utf-8")
                 md_docs = md_loader.load()
                 merged_content = md_docs[0].page_content if md_docs else ""
             except Exception as e:
