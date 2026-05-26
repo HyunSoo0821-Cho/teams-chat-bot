@@ -1,6 +1,15 @@
 import os
+import re
 from langchain_community.document_loaders import TextLoader, PyPDFLoader
 from langchain_core.documents import Document
+
+def _parse_category_title(source: str):
+    """'[인사제도] 포상휴가.md' -> ('인사제도', '포상휴가'). 대괄호 없으면 ('기타', 파일명)"""
+    name = os.path.splitext(os.path.basename(source))[0]
+    m = re.match(r"^\[(.+?)\]\s*(.+)$", name)
+    if m:
+        return m.group(1).strip(), m.group(2).strip()
+    return "기타", name
 
 def load_and_merge_data(base_dir="data"):
     """
@@ -35,10 +44,14 @@ def load_and_merge_data(base_dir="data"):
 
             # 병합된 내용을 바탕으로 새로운 Document 객체 생성
             if merged_content:
+                category, title = _parse_category_title(md_file)
                 documents.append(
                     Document(
                         page_content=merged_content, 
-                        metadata={"source": md_path, "folder": root}
+                        metadata={"source": md_path, 
+                                  "folder": root, 
+                                  "category": category, 
+                                  "title": title}
                     )
                 )
                 
