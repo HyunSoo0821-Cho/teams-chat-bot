@@ -2,7 +2,7 @@ import os
 import time
 import hashlib
 from dotenv import load_dotenv
-from langchain_text_splitters import RecursiveCharacterTextSplitter
+from langchain_text_splitters import RecursiveCharacterTextSplitter, MarkdownHeaderTextSplitter
 from langchain_openai import OpenAIEmbeddings
 from langchain_pinecone import PineconeVectorStore
 from pinecone import Pinecone, ServerlessSpec
@@ -31,7 +31,7 @@ def _file_id(source: str) -> str:
 
 # 파일 내용에 대한 값으로 변경사항 감지
 def _content_hash(text: str) -> str:
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+    return hashlib.sha256(("v2:" + text).encode("utf-8")).hexdigest()
 
 # pinecone 작업량 조절
 def _batched(items, size=1000):
@@ -64,6 +64,29 @@ def _collect_existing_ids(index):
             existing.setdefault(vid.split("#")[0], []).append(vid)
     return existing
 
+# 마크다운 헤더는 쪼개지지 않게 방지
+_HEADERS = [("#", "h1"), ("##", "h2"), ("###", "h3")]
+
+def _build_chunks(docs):
+    """파일 유형에 맞춰서 청크 생성.
+    - .md : 헤더 단위로 1차 분할(섹션 경계/계층 보존) -> 너무 큰 섹션은 글자수로 2차 분할
+    - 기타 : 기존 글자 수로만 분할
+    부모 doc.metadata(source/folder/fid/file_hash/category/title)는 모든 청크에 전파됨.
+    """
+    char_splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=200)
+    md_splitter = MarkdownHeaderTextSplitter(headers_to_split_on=_HEADERS, strip_headers=False)
+
+    all_chunks = []
+    for doc in docs:
+        source = doc.metadata.get("source", "")
+        if source.lower().endswith(".md"):
+            sections = md_splitter.split_text(doc.page_content)
+            for s in sections:
+                s.metadata = {**doc.metadata, **s.metadata}
+            all_chunks.extend(char_splitter.split_documents(sections))
+        else:
+            all_chunks.extend(char_splitter.split_documents([doc]))
+    return all_chunks
 
 def embed_and_upload():
     print("1. 데이터 탐색 및 병합 시작...")
@@ -73,12 +96,11 @@ def embed_and_upload():
         return
 
     for doc in docs:
-        doc.metadata["fid"] = _file_id(doc.metadata.get["source"])
+        doc.metadata["fid"] = _file_id(doc.metadata["source"])
         doc.metadata["file_hash"] = _content_hash(doc.page_content)
 
     print("2. 텍스트 청킹(분할) 시작...")
-    splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=200)
-    chunks = splitter.split_documents(docs)
+    chunks = _build_chunks(docs)
     print(f"총 {len(chunks)}개의 청크가 생성되었습니다.")
 
     current = {}
@@ -158,7 +180,7 @@ def embed_and_upload():
 
     print("\n=== 동기화 요약 ===")
     print(f"신규 {len(new_fids)} / 변경 {len(changed_fids)} / 삭제 {len(orphan_fids)} / 유지 {len(unchanged_fids)}")
-    print("완료되었습니다! Pincecone에서 인덱스를 확인해주세요.")
+    print("완료되었습니다! Pinecone에서 인덱스를 확인해주세요.")
 
 if __name__ == "__main__":
     embed_and_upload()
