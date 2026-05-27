@@ -10,7 +10,6 @@ DB_PATH = os.environ.get(
 
 CONTEXT_TTL_HOURS = 24
 
-
 _SCHEMA = """
 PRAGMA journal_mode = WAL;
 
@@ -53,12 +52,14 @@ def _init_schema() -> None:
     with _connect() as conn:
         conn.executescript(_SCHEMA)
 
-
 _init_schema()
-
 
 def record_turn(user_id: str, question: str, answer: str) -> None:
     with _connect() as conn:
+        conn.execute(
+            "DELETE FROM chat_context WHERE timestamp <= datetime('now', ?)",
+            (f"-{CONTEXT_TTL_HOURS} hours",),
+        )
         conn.execute(
             "INSERT INTO chat_context(user_id, timestamp, role, content) "
             "VALUES (?, datetime('now'), 'user', ?)",
@@ -74,7 +75,6 @@ def record_turn(user_id: str, question: str, answer: str) -> None:
             "VALUES (datetime('now'), ?, ?, ?)",
             (user_id, question, answer),
         )
-
 
 def get_recent_context(user_id: str, max_turns: int = 5) -> list[dict]:
     limit = max(0, max_turns) * 2
@@ -93,16 +93,6 @@ def get_recent_context(user_id: str, max_turns: int = 5) -> list[dict]:
             (user_id, f"-{CONTEXT_TTL_HOURS} hours", limit),
         ).fetchall()
     return [{"role": r["role"], "content": r["content"]} for r in reversed(rows)]
-
-
-def cleanup_expired_context() -> int:
-    with _connect() as conn:
-        cur = conn.execute(
-            "DELETE FROM chat_context WHERE timestamp <= datetime('now', ?)",
-            (f"-{CONTEXT_TTL_HOURS} hours",),
-        )
-        return cur.rowcount
-
 
 if __name__ == "__main__":
     test_user = "smoke_test_user"
