@@ -67,7 +67,7 @@ async def test_endpoint(query: str):
     """
     logger.info(f"테스트 요청 수신: {query}")
     try:
-        bot_reply = ask_chatbot(query)
+        bot_reply = ask_chatbot(query, "test_user")  # ask_chatbot 시그니처 변경으로 user_id 추가, 테스트용 고정값 사용 26.5.27
         return {"status": "success", "query": query, "reply": bot_reply}
     except Exception as e:
         return {"status": "error", "message": str(e)}
