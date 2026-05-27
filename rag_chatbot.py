@@ -5,6 +5,8 @@ from langchain_pinecone import PineconeVectorStore
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.runnables import RunnablePassthrough
 from langchain_core.output_parsers import StrOutputParser
+from chat_store import get_recent_context, record_turn
+from sentence_transformers import CrossEncoder
 
 # 환경 변수 로드
 load_dotenv()
@@ -41,21 +43,58 @@ def get_vectorstore():
     return _global_vectorstore
 
 # =====================================================================
-# 2. 검색기(Retriever) 및 포매터 설정
+# 2. 리랭킹이 적용된 검색기(Retriever) 및 포매터 설정
 # =====================================================================
+# 리랭커 모델(Multilingual 지원)
+# 질문과 문서를 입력하고 유사도를 출력하는 CrossEncoder 모델
+# 기존 검색기는 단어의 분포와 빈도 중심 유사도로 검색하지만, 리랭커는 문장 수준의 의미적 유사도를 평가하여 검색 결과를 재정렬
+_reranker_model = None
+
+def get_reranker():
+    global _reranker_model
+    if _reranker_model is None:
+        _reranker_model = CrossEncoder("BAAI/bge-reranker-v2-m3")
+    return _reranker_model
+
 def get_retriever():
-    """안전하게 연결된 VectorStore로부터 검색기(Retriever)를 생성하여 반환합니다."""
     vectorstore = get_vectorstore()
     if vectorstore is None:
-        print("[Main DB] 검색기 생성 실패: VectorStore 연결이 불안정합니다.")
-        return None # 연결 실패 시 안전하게 None 리턴
+        print("벡터DB 연결 실패: Pinecone 연결이 원활하지 않습니다.")
+        return None # 벡터DB 연결 실패 시 안전하게 None 리턴
     
-    # OpenAI 임베딩은 코사인 유사도 점수가 전반적으로 높게 나오는 경향이 있으므로
-    # 점수 기반 필터링(score_threshold)을 0.5 이상으로 설정하여 엉뚱한 문서를 걸러냅니다.
     return vectorstore.as_retriever(
-        search_type="similarity_score_threshold",
-        search_kwargs={"k": 3, "score_threshold": 0.5} 
+        search_type = "similarity_score_threshold",
+        search_kwargs = {"k": 10, "score_threshold": 0.3}
     )
+
+def rerank_documents(question: str, docs: list) -> list:
+    """검색된 문서들을 질문과 함께 리랭킹하여 최상위 3개 문서 선택"""
+    if not docs:
+        return []
+    
+    # 리랭커 모델 입력용 (질문, 문서내용) 쌍 구축
+    reranker_model = get_reranker()
+
+    pairs = [(question, doc.page_content) for doc in docs]
+    scores = reranker_model.predict(pairs)
+
+    # 문서 메타데이터에 리랭킹 스코어 기록 (검색기 스코어랑 별도)
+    for idx, score in enumerate(scores):
+        docs[idx].metadata["rerank_score"] = float(score)
+
+    # 점수 기준 내림차순 정렬
+    ranked_docs = sorted(docs, key = lambda x: x.metadata["rerank_score"], reverse=True)
+
+    # 0.5 이상 문서만 통과시키고, 최종 3개로 제한 (추후 문제발생시 threshold 0.5보다 작게 시도)
+    final_docs = [doc for doc in ranked_docs if doc.metadata["rerank_score"] >= 0.5][:3]
+
+    # 예외처리 : 0.5점 넘은 문서가 0개인 경우
+    if not final_docs:
+        print("[Reranker] 모든 문서가 임계치(0.5) 미달입니다.")
+        return [] # 빈 리스트 반환해서 추후에 "찾을 수 없습니다" 처리 유도
+    
+    return final_docs
+
 
 def format_docs(docs):
     """검색된 문서 객체를 프롬프트에 넣을 수 있는 하나의 문자열로 포매팅합니다."""
@@ -97,16 +136,17 @@ def ask_chatbot(question: str) -> str:
         if retriever is None:
             return "현재 사내 문서 데이터베이스 시스템 연결이 원활하지 않습니다. 잠시 후 다시 시도해주세요."
         
+        # 4-1. Pinecone에서 1차 후보 문서 추출(최대 10개)
+        initial_docs = retriever.invoke(question)
 
-        # LCEL(LangChain Expression Language) 기반의 RAG 파이프라인 구성
-        # 검색기 유효할 때 파이프라인 조립
-        rag_chain = (
-            {"context": retriever | format_docs, "question": RunnablePassthrough()}
-            | prompt
-            | llm
-            | StrOutputParser()
-        )
-        response = rag_chain.invoke(question)
+        # 4-2. 리랭킹 모델로 후보 문서 재정렬 및 상위 3개 선택
+        final_docs = rerank_documents(question, initial_docs)
+
+        # 4-3. 최종 문서들을 프롬프트에 넣을 수 있는 문자열로 포매팅
+        context = format_docs(final_docs)
+
+        chain = prompt | llm | StrOutputParser()
+        response = chain.invoke({"context": context, "question": question})
         return response
 
     except Exception as e:
