@@ -1,4 +1,5 @@
 import os
+import asyncio
 from dotenv import load_dotenv
 from langchain_openai import OpenAIEmbeddings, ChatOpenAI
 from langchain_pinecone import PineconeVectorStore
@@ -162,3 +163,34 @@ def ask_chatbot(question: str, user_id: str) -> str:
 
     except Exception as e:
         return f"문서를 검색하고 답변을 생성하는 중 오류가 발생했습니다: {str(e)}"
+
+# =====================================================================
+# 5. 스트리밍 인터페이스 함수 26.5.27
+# =====================================================================
+async def stream_chatbot(question: str, user_id: str):
+    """토큰 단위로 답변을 yield하는 스트리밍 함수. bot.py에서 실시간 메시지 업데이트에 사용."""
+    try:
+        retriever = get_retriever()
+        if retriever is None:
+            yield "현재 사내 문서 데이터베이스 시스템 연결이 원활하지 않습니다. 잠시 후 다시 시도해주세요."
+            return
+
+        history_list = get_recent_context(user_id)
+        history = "\n".join([f"{h['role']}: {h['content']}" for h in history_list]) or "없음"
+
+        # Pinecone 검색과 리랭킹은 동기 함수라 별도 스레드에서 실행 26.5.27
+        initial_docs = await asyncio.to_thread(retriever.invoke, question)
+        final_docs = await asyncio.to_thread(rerank_documents, question, initial_docs)
+        context = format_docs(final_docs)
+
+        chain = prompt | llm | StrOutputParser()
+        full_response = ""
+        async for chunk in chain.astream({"history": history, "context": context, "question": question}):
+            full_response += chunk
+            yield chunk
+
+        # 스트리밍 완료 후 DB 저장 26.5.27
+        await asyncio.to_thread(record_turn, user_id, question, full_response)
+
+    except Exception as e:
+        yield f"문서를 검색하고 답변을 생성하는 중 오류가 발생했습니다: {str(e)}"
