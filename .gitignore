@@ -5,3 +5,8 @@
 .DS_Store
 __pycache__/
 CLAUDE.md
+
+# 데이터 및 로컬 도구
+data/
+devTools/
+*.db
