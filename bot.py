@@ -2,7 +2,7 @@ import asyncio
 import logging
 from botbuilder.core import ActivityHandler, TurnContext
 from botbuilder.schema import Activity, ActivityTypes, ChannelAccount
-from rag_chatbot import ask_chatbot, stream_chatbot  # 스트리밍 함수 추가 26.5.27
+from chain import ask_chatbot, stream_chatbot  # 스트리밍 함수 추가 26.5.27
 
 logger = logging.getLogger(__name__)
 
@@ -32,7 +32,7 @@ class MyBot(ActivityHandler):
                 if token_count >= 15:  # 15토큰마다 업데이트로 Teams API rate limit 방지 26.5.27
                     update = Activity(id=reply_id, type=ActivityTypes.message, text=accumulated)
                     await turn_context.update_activity(update)
-                    token_count = 0
+                    token
 
             # 스트리밍 완료 후 최종 메시지 업데이트 26.5.27
             if accumulated:

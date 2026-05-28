@@ -13,7 +13,7 @@ from botbuilder.schema import Activity
 
 
 from bot import MyBot # bot.py에서 MyBot 클래스 가져오기
-from rag_chatbot import ask_chatbot #rag_chatbot.py에서 함수 가져오기
+from chain import ask_chatbot
 
 # 키 없이 서버가 켜진 뒤 런타임에 실패하는 문제를 방지하기 위해 시작 시 검증 26.5.21
 def _validate_env():

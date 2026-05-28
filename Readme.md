@@ -5,7 +5,7 @@
 | **목적** | 사내 문서 데이터 기반 RAG 챗봇 구축 및 MS Teams 연동 | 
 | **플랫폼** | Microsoft Teams | 
 | **주요 기술** | Python, LangChain, Pinecone, OpenAI API, FastAPI, Bot Framework | 
-| **최종 업데이트** | 2026-02-25 | 
+| **최종 업데이트** | 2026-05-27 | 
 
 <br>
 
@@ -23,6 +23,8 @@
 teams-rag-chatbot/ (최상위 폴더)
 ├── data/
 │   └── (보안 정책상 GitHub에 업로드되지 않음. 하단 주의사항 참고)
+├── devTools/
+│   └── (로컬 테스트 도구. teamsapptester 포함)
 ├── rag-chatbot-app/
 │   ├── color.png
 │   ├── outline.png
@@ -31,11 +33,13 @@ teams-rag-chatbot/ (최상위 폴더)
 │   └── Readme.md (Teams 앱 패키징 가이드)
 ├── test/
 │   └── (초기 R&D 파일: alan_api.py, embedding_test.py, rag_chatbot_v1~3.py 등)
-├── app.py (FastAPI 기반 웹 서버 및 MS Teams 라우터)
-├── bot.py (Bot Framework 메시지 핸들러)
-├── data_loader.py (Markdown 및 PDF 텍스트 병합 추출 로직)
+├── app.py            (FastAPI 기반 웹 서버 및 MS Teams 라우터)
+├── bot.py            (Bot Framework 메시지 핸들러, 스트리밍 응답 처리)
+├── retriever.py      (Pinecone 벡터 검색 및 CrossEncoder 리랭킹)
+├── chain.py          (LLM 체인, ask_chatbot / stream_chatbot 인터페이스)
+├── chat_store.py     (SQLite 기반 대화 히스토리 및 트랜스크립트 저장)
+├── data_loader.py    (Markdown 및 PDF 텍스트 병합 추출 로직)
 ├── embedding_pinecone.py (문서 청킹 및 Pinecone Vector DB 적재 로직)
-├── rag_chatbot.py (OpenAI 기반 RAG 검색 및 답변 생성 코어 로직)
 ├── requirements.txt
 └── Readme.md (현재 파일)
 ~~~
@@ -53,11 +57,13 @@ teams-rag-chatbot/ (최상위 폴더)
 
 사용자가 Teams에서 질문을 입력하면 아래 파이프라인을 통해 답변이 생성됩니다.
 
-1. **Query Analysis:** 사용자의 질문을 OpenAI 모델(`text-embedding-3-small`)을 통해 1536차원 벡터로 변환합니다.
-2. **Retrieval (Pinecone):** Vector DB에서 코사인 유사도가 가장 높은 사내 문서를 검색합니다. (유사도 임계값 0.5 이상 필터링 적용)
-3. **Prompt Engineering:** 할루시네이션 방지 시스템 프롬프트에 검색된 문서와 질문을 결합합니다.
-4. **Generation (LLM):** OpenAI 모델(`gpt-4o-mini`)이 문서를 바탕으로 출처가 포함된 자연어 답변을 생성합니다.
-5. **Response:** FastAPI와 Bot Framework를 거쳐 Teams 사용자에게 최종 답변을 반환합니다.
+1. **수신:** Teams 메시지가 FastAPI `/api/messages`로 전달되고, Bot Framework가 `bot.py`의 `on_message_activity`를 호출합니다.
+2. **히스토리 로드:** `chat_store.py`에서 해당 사용자의 최근 5턴 대화 이력을 SQLite에서 조회합니다. (24시간 TTL)
+3. **임베딩 및 검색 (Pinecone):** 질문을 `text-embedding-3-small`로 벡터화하여 Pinecone에서 유사도 상위 10개 문서를 검색합니다. (유사도 임계값 0.3 이상)
+4. **리랭킹 (CrossEncoder):** `BAAI/bge-reranker-v2-m3` 모델로 검색 결과를 재정렬하여 상위 3개 문서를 선택합니다. (리랭킹 임계값 0.5 이상)
+5. **답변 생성 (LLM):** 이전 대화 + 검색 문서 + 질문을 프롬프트에 결합하여 `gpt-4o-mini`로 답변을 생성합니다.
+6. **스트리밍 응답:** `chain.astream()`으로 토큰 단위 스트리밍하며, 15토큰마다 `update_activity()`로 Teams 메시지를 실시간 갱신합니다.
+7. **히스토리 저장:** 완성된 질문/답변 쌍을 SQLite `chat_context` 및 `transcripts` 테이블에 저장합니다.
 
 <br>
 
@@ -100,7 +106,20 @@ FastAPI 서버를 구동하여 Teams 봇 프레임워크와 통신할 준비를 
 python app.py
 ~~~
 
-서버 실행 후 브라우저에서 `http://localhost:10000/api/test?q=질문내용`으로 접속하여 RAG 로직의 단독 테스트가 가능합니다.
+서버 실행 후 브라우저에서 `http://localhost:3978/api/test?query=질문내용`으로 접속하여 RAG 로직의 단독 테스트가 가능합니다.
+
+### 5. 로컬 Teams 테스트 (devTools)
+
+로컬 테스트시 MICROSOFT_APP_ID, MICROSOFT_APP_PASSWORD는 제외하고 사용합니다.
+
+Teams 없이 로컬에서 봇을 테스트하려면 `devTools`의 teamsapptester를 사용합니다.
+
+~~~bash
+# app.py 실행 중인 상태에서 별도 터미널로 실행
+teamsapptester start --app-endpoint http://localhost:3978/api/messages
+~~~
+
+실행 후 브라우저에서 열리는 Agents Playground URL로 접속하여 대화를 테스트합니다.
 
 <br>
 
@@ -116,8 +135,6 @@ python app.py
 
 ## 추후 고도화 계획
 
-현재의 텍스트 기반 단방향 MVP 모델을 넘어, 사용자 경험(UX) 극대화와 서비스 품질 향상을 위해 다음과 같은 고도화를 계획하고 있습니다.
-
 **1. 만족도 조사 방식 고도화**
 * (MVP 단계) 응답 종료 후 Google Form 링크를 제공하여 대화 만족도(O/X) 수집
 * (고도화 단계) Teams 앱 내에 **네이티브 설문 UI**를 임베딩하여, 브라우저 이탈 없이 대화창에서 바로 만족도 평가가 가능하도록 개선
@@ -130,7 +147,7 @@ python app.py
 * 단순 텍스트(Plain Text) 응답 대신, Microsoft의 **Adaptive Cards (JSON)** 포맷을 활용
 * 답변 본문, 강조 박스, 원문 문서 링크 버튼 등을 시각적으로 분리하여 가독성과 사용자 인터랙션을 대폭 향상
 
-**4. MongoDB 연동을 통한 대화 기록(History) 및 멀티턴(Multi-turn) 구현**
-* 챗봇의 대화 내역과 사용자 피드백(만족도 점수)을 NoSQL DB인 MongoDB에 적재
-* 누적된 피드백 데이터를 분석하여 만족도가 낮은 답변의 원인을 파악하고 프롬프트 튜닝을 자동화
-* 서버 메모리가 아닌 DB 기반으로 사용자별 대화 세션을 유지하여, 이전 질문의 문맥을 기억하고 이어서 답변할 수 있는 **멀티턴 대화** 환경 구축
+**4. [완료] 대화 히스토리(History) 및 멀티턴(Multi-turn) 구현**
+* SQLite 기반 `chat_store.py`로 구현 완료 (2026-05-27)
+* 사용자별 최근 5턴 대화를 24시간 TTL로 유지하여 문맥을 이어 답변
+* 질문/답변 전체 로그를 `transcripts` 테이블에 누적 저장
