@@ -8,11 +8,14 @@ DB_PATH = os.environ.get(
     os.path.join(os.path.dirname(__file__), "chat.db"),
 )
 
+_db_dir = os.path.dirname(DB_PATH)
+if _db_dir:
+    os.makedirs(_db_dir, exist_ok=True)
+
 CONTEXT_TTL_HOURS = 24
+TRANSCRIPT_TTL_DAYS = 365 * 3
 
 _SCHEMA = """
-PRAGMA journal_mode = WAL;
-
 CREATE TABLE IF NOT EXISTS chat_context (
     user_id   TEXT NOT NULL,
     timestamp TEXT NOT NULL,
@@ -36,7 +39,7 @@ CREATE INDEX IF NOT EXISTS idx_tx_user_time
 
 @contextmanager
 def _connect():
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(DB_PATH, timeout=30)
     conn.row_factory = sqlite3.Row
     try:
         yield conn
@@ -54,11 +57,16 @@ def _init_schema() -> None:
 
 _init_schema()
 
+
 def record_turn(user_id: str, question: str, answer: str) -> None:
     with _connect() as conn:
         conn.execute(
             "DELETE FROM chat_context WHERE timestamp <= datetime('now', ?)",
             (f"-{CONTEXT_TTL_HOURS} hours",),
+        )
+        conn.execute(
+            "DELETE FROM transcripts WHERE timestamp <= datetime('now', ?)",
+            (f"-{TRANSCRIPT_TTL_DAYS} days",),
         )
         conn.execute(
             "INSERT INTO chat_context(user_id, timestamp, role, content) "
@@ -76,6 +84,8 @@ def record_turn(user_id: str, question: str, answer: str) -> None:
             (user_id, question, answer),
         )
 
+
+
 def get_recent_context(user_id: str, max_turns: int = 5) -> list[dict]:
     limit = max(0, max_turns) * 2
     if limit == 0:
@@ -87,12 +97,13 @@ def get_recent_context(user_id: str, max_turns: int = 5) -> list[dict]:
             FROM chat_context
             WHERE user_id = ?
               AND timestamp > datetime('now', ?)
-            ORDER BY timestamp DESC
+            ORDER BY timestamp DESC, rowid DESC
             LIMIT ?
             """,
             (user_id, f"-{CONTEXT_TTL_HOURS} hours", limit),
         ).fetchall()
     return [{"role": r["role"], "content": r["content"]} for r in reversed(rows)]
+
 
 if __name__ == "__main__":
     test_user = "smoke_test_user"
