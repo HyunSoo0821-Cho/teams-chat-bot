@@ -28,12 +28,11 @@ CREATE INDEX IF NOT EXISTS idx_ctx_user_time
 CREATE TABLE IF NOT EXISTS transcripts (
     id        INTEGER PRIMARY KEY AUTOINCREMENT,
     timestamp TEXT NOT NULL,
-    user_id   TEXT NOT NULL,
     question  TEXT NOT NULL,
     answer    TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_tx_user_time
-    ON transcripts(user_id, timestamp);
+    ON transcripts(timestamp);
 """
 
 
@@ -79,9 +78,9 @@ def record_turn(user_id: str, question: str, answer: str) -> None:
             (user_id, answer),
         )
         conn.execute(
-            "INSERT INTO transcripts(timestamp, user_id, question, answer) "
-            "VALUES (datetime('now'), ?, ?, ?)",
-            (user_id, question, answer),
+            "INSERT INTO transcripts(timestamp, question, answer) "
+            "VALUES (datetime('now'), ?, ?)",
+            (question, answer),
         )
 
 
