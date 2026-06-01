@@ -16,8 +16,6 @@ CONTEXT_TTL_HOURS = 24
 TRANSCRIPT_TTL_DAYS = 365 * 3
 
 _SCHEMA = """
-PRAGMA journal_mode = WAL;
-
 CREATE TABLE IF NOT EXISTS chat_context (
     user_id   TEXT NOT NULL,
     timestamp TEXT NOT NULL,
@@ -58,6 +56,7 @@ def _init_schema() -> None:
 
 _init_schema()
 
+
 def record_turn(user_id: str, question: str, answer: str) -> None:
     with _connect() as conn:
         conn.execute(
@@ -84,6 +83,8 @@ def record_turn(user_id: str, question: str, answer: str) -> None:
             (question, answer),
         )
 
+
+
 def get_recent_context(user_id: str, max_turns: int = 5) -> list[dict]:
     limit = max(0, max_turns) * 2
     if limit == 0:
@@ -101,6 +102,7 @@ def get_recent_context(user_id: str, max_turns: int = 5) -> list[dict]:
             (user_id, f"-{CONTEXT_TTL_HOURS} hours", limit),
         ).fetchall()
     return [{"role": r["role"], "content": r["content"]} for r in reversed(rows)]
+
 
 if __name__ == "__main__":
     test_user = "smoke_test_user"
