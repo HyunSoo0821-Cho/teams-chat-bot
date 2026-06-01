@@ -65,8 +65,17 @@ def _is_rag_target(page: dict) -> bool:
     return any(kw in title for kw in UNTAGGED_INCLUDE_KEYWORDS)
 
 
+_notion_client = None
+
+def _get_client() -> Client:
+    global _notion_client
+    if _notion_client is None:
+        _notion_client = Client(auth=NOTION_API_KEY)
+    return _notion_client
+
+
 def fetch_rag_pages() -> list[dict]:
-    client = Client(auth=NOTION_API_KEY)
+    client = _get_client()
     all_pages = []
     cursor = None
 
@@ -92,7 +101,7 @@ def fetch_rag_pages() -> list[dict]:
 
 
 def fetch_page_text(page_id: str) -> str:
-    client = Client(auth=NOTION_API_KEY)
+    client = _get_client()
     lines = []
     cursor = None
 
@@ -178,6 +187,7 @@ def sync_notion_to_pinecone() -> dict:
             text = fetch_page_text(pid)
             if not text.strip():
                 logger.warning(f"본문 없음 스킵: {page['title']}")
+                current.pop(pid, None)
                 continue
 
             doc = Document(
