@@ -8,7 +8,12 @@ DB_PATH = os.environ.get(
     os.path.join(os.path.dirname(__file__), "chat.db"),
 )
 
+_db_dir = os.path.dirname(DB_PATH)
+if _db_dir:
+    os.makedirs(_db_dir, exist_ok=True)
+
 CONTEXT_TTL_HOURS = 24
+TRANSCRIPT_TTL_DAYS = 365 * 3
 
 _SCHEMA = """
 PRAGMA journal_mode = WAL;
@@ -25,18 +30,17 @@ CREATE INDEX IF NOT EXISTS idx_ctx_user_time
 CREATE TABLE IF NOT EXISTS transcripts (
     id        INTEGER PRIMARY KEY AUTOINCREMENT,
     timestamp TEXT NOT NULL,
-    user_id   TEXT NOT NULL,
     question  TEXT NOT NULL,
     answer    TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_tx_user_time
-    ON transcripts(user_id, timestamp);
+    ON transcripts(timestamp);
 """
 
 
 @contextmanager
 def _connect():
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(DB_PATH, timeout=30)
     conn.row_factory = sqlite3.Row
     try:
         yield conn
@@ -61,6 +65,10 @@ def record_turn(user_id: str, question: str, answer: str) -> None:
             (f"-{CONTEXT_TTL_HOURS} hours",),
         )
         conn.execute(
+            "DELETE FROM transcripts WHERE timestamp <= datetime('now', ?)",
+            (f"-{TRANSCRIPT_TTL_DAYS} days",),
+        )
+        conn.execute(
             "INSERT INTO chat_context(user_id, timestamp, role, content) "
             "VALUES (?, datetime('now'), 'user', ?)",
             (user_id, question),
@@ -71,9 +79,9 @@ def record_turn(user_id: str, question: str, answer: str) -> None:
             (user_id, answer),
         )
         conn.execute(
-            "INSERT INTO transcripts(timestamp, user_id, question, answer) "
-            "VALUES (datetime('now'), ?, ?, ?)",
-            (user_id, question, answer),
+            "INSERT INTO transcripts(timestamp, question, answer) "
+            "VALUES (datetime('now'), ?, ?)",
+            (question, answer),
         )
 
 def get_recent_context(user_id: str, max_turns: int = 5) -> list[dict]:
@@ -87,7 +95,7 @@ def get_recent_context(user_id: str, max_turns: int = 5) -> list[dict]:
             FROM chat_context
             WHERE user_id = ?
               AND timestamp > datetime('now', ?)
-            ORDER BY timestamp DESC
+            ORDER BY timestamp DESC, rowid DESC
             LIMIT ?
             """,
             (user_id, f"-{CONTEXT_TTL_HOURS} hours", limit),
