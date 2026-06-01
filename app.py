@@ -1,5 +1,6 @@
 import os
 import logging
+import asyncio
 from fastapi import FastAPI, Request, Response
 
 # print 대신 logging을 사용해 에러 추적과 레벨 관리가 가능하도록 변경 26.5.21
@@ -12,8 +13,9 @@ from botbuilder.core import (
 from botbuilder.schema import Activity
 
 
-from bot import MyBot # bot.py에서 MyBot 클래스 가져오기
-from chain import ask_chatbot
+from src.bot.handler import MyBot
+from src.rag.chain import ask_chatbot
+from src.rag.notion_loader import sync_notion_to_pinecone
 
 # 키 없이 서버가 켜진 뒤 런타임에 실패하는 문제를 방지하기 위해 시작 시 검증 26.5.21
 def _validate_env():
@@ -35,6 +37,17 @@ BOT = MyBot()
 
 # 3. FastAPI 앱 생성
 app = FastAPI()
+
+@app.on_event("startup")
+async def startup_sync():
+    asyncio.create_task(_run_notion_sync())
+
+async def _run_notion_sync():
+    try:
+        result = await asyncio.to_thread(sync_notion_to_pinecone)
+        logger.info(f"startup 노션 싱크 완료: {result}")
+    except Exception as e:
+        logger.error(f"startup 노션 싱크 실패: {e}", exc_info=True)
 
 # 4. Teams가 메시지를 보내는 주소 (Endpoint)
 @app.post("/api/messages")
@@ -72,6 +85,16 @@ async def test_endpoint(query: str):
     except Exception as e:
         return {"status": "error", "message": str(e)}
     
+
+# 수동 싱크 엔드포인트
+@app.post("/api/sync")
+async def sync_notion():
+    try:
+        result = await asyncio.to_thread(sync_notion_to_pinecone)
+        return {"status": "success", "result": result}
+    except Exception as e:
+        logger.error(f"노션 싱크 오류: {e}", exc_info=True)
+        return {"status": "error", "message": str(e)}
 
 if __name__ == "__main__":
     import uvicorn

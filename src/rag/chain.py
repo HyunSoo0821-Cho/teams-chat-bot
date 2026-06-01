@@ -3,14 +3,11 @@ from dotenv import load_dotenv
 from langchain_openai import ChatOpenAI
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
-from retriever import get_retriever, rerank_documents, format_docs
-from chat_store import get_recent_context, record_turn
+from src.rag.retriever import get_retriever, rerank_documents, format_docs
+from src.store.chat_store import get_recent_context, record_turn
 
 load_dotenv()
 
-# =====================================================================
-# LLM 및 프롬프트 기본 설정
-# =====================================================================
 llm = ChatOpenAI(model="gpt-4o-mini", temperature=0)
 
 template = """당신은 사내 규정 및 가이드를 친절하고 정확하게 안내하는 AI 비서입니다.
@@ -31,11 +28,8 @@ template = """당신은 사내 규정 및 가이드를 친절하고 정확하게
 
 prompt = ChatPromptTemplate.from_template(template)
 
-# =====================================================================
-# 메인 인터페이스 함수 (최종 RAG 파이프라인 실행)
-# =====================================================================
+
 def ask_chatbot(question: str, user_id: str) -> str:
-    """외부(app.py나 bot.py)에서 질문을 던질 때 호출하는 메인 함수"""
     try:
         retriever = get_retriever()
 
@@ -60,11 +54,8 @@ def ask_chatbot(question: str, user_id: str) -> str:
     except Exception as e:
         return f"문서를 검색하고 답변을 생성하는 중 오류가 발생했습니다: {str(e)}"
 
-# =====================================================================
-# 스트리밍 인터페이스 함수
-# =====================================================================
+
 async def stream_chatbot(question: str, user_id: str):
-    """토큰 단위로 답변을 yield하는 스트리밍 함수. bot.py에서 실시간 메시지 업데이트에 사용."""
     try:
         retriever = get_retriever()
         if retriever is None:
