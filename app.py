@@ -44,8 +44,12 @@ async def startup_sync():
 
 async def _run_notion_sync():
     try:
-        result = await asyncio.to_thread(sync_notion_to_pinecone)
+        result = await asyncio.wait_for(
+            asyncio.to_thread(sync_notion_to_pinecone), timeout=300
+        )
         logger.info(f"startup 노션 싱크 완료: {result}")
+    except asyncio.TimeoutError:
+        logger.error("startup 노션 싱크 타임아웃 (5분 초과)")
     except Exception as e:
         logger.error(f"startup 노션 싱크 실패: {e}", exc_info=True)
 
@@ -55,7 +59,10 @@ async def messages(req: Request):
     content_type = req.headers.get("content-type", "")
     if "application/json" not in content_type:
         return Response(status_code=415)
-    body = await req.json()
+    try:
+        body = await req.json()
+    except Exception:
+        return Response(status_code=400)
 
     activity = Activity().deserialize(body)
     auth_header = req.headers.get("Authorization", "")
