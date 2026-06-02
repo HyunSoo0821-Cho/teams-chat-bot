@@ -22,6 +22,7 @@ from botbuilder.schema import Activity
 from src.bot.handler import MyBot
 from src.rag.chain import ask_chatbot
 from src.rag.notion_loader import sync_notion_to_pinecone
+from src.rag.retriever import lifespan as retriever_lifespan
 
 # 키 없이 서버가 켜진 뒤 런타임에 실패하는 문제를 방지하기 위해 시작 시 검증 26.5.21
 def _validate_env():
@@ -41,17 +42,20 @@ ADAPTER = BotFrameworkAdapter(SETTINGS)
 # 2. 봇 객체 생성
 BOT = MyBot()
 
+from contextlib import asynccontextmanager
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    async with retriever_lifespan(app):
+        await chat_store.setup()
+        asyncio.create_task(_run_notion_sync())
+        try:
+            yield
+        finally:
+            await chat_store.teardown()
+
 # 3. FastAPI 앱 생성
-app = FastAPI()
-
-@app.on_event("startup")
-async def startup_sync():
-    await chat_store.setup()
-    asyncio.create_task(_run_notion_sync())
-
-@app.on_event("shutdown")
-async def shutdown():
-    await chat_store.teardown()
+app = FastAPI(lifespan=lifespan)
 
 async def _run_notion_sync():
     try:
