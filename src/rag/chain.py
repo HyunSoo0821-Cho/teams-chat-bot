@@ -30,26 +30,26 @@ template = """당신은 사내 규정 및 가이드를 친절하고 정확하게
 prompt = ChatPromptTemplate.from_template(template)
 
 
-def ask_chatbot(question: str, user_id: str) -> str:
+async def ask_chatbot(question: str, user_id: str) -> str:
     try:
         retriever = get_retriever()
-
         if retriever is None:
             return "현재 사내 문서 데이터베이스 시스템 연결이 원활하지 않습니다. 잠시 후 다시 시도해주세요."
 
-        history_list = get_recent_context(user_id)
+        history_list = await get_recent_context(user_id)
         history = "\n".join([f"{h['role']}: {h['content']}" for h in history_list]) or "없음"
 
-        initial_docs = retriever.invoke(question)
-        final_docs = rerank_documents(question, initial_docs)
+        initial_docs = await asyncio.to_thread(retriever.invoke, question)
+        final_docs = await asyncio.to_thread(rerank_documents, question, initial_docs)
         context = format_docs(final_docs)
 
         chain = prompt | llm | StrOutputParser()
-        response = chain.invoke({
+        response = await chain.ainvoke({
             "history": history,
             "context": context,
-            "question": question})
-        record_turn(user_id, question, response)
+            "question": question,
+        })
+        await record_turn(user_id, question, response)
         return response
 
     except Exception as e:
@@ -63,7 +63,7 @@ async def stream_chatbot(question: str, user_id: str):
             yield "현재 사내 문서 데이터베이스 시스템 연결이 원활하지 않습니다. 잠시 후 다시 시도해주세요."
             return
 
-        history_list = get_recent_context(user_id)
+        history_list = await get_recent_context(user_id)
         history = "\n".join([f"{h['role']}: {h['content']}" for h in history_list]) or "없음"
 
         initial_docs = await asyncio.to_thread(retriever.invoke, question)
@@ -76,7 +76,7 @@ async def stream_chatbot(question: str, user_id: str):
             full_response += chunk
             yield chunk
 
-        await asyncio.to_thread(record_turn, user_id, question, full_response)
+        await record_turn(user_id, question, full_response)
 
     except Exception as e:
         yield f"문서를 검색하고 답변을 생성하는 중 오류가 발생했습니다: {str(e)}"

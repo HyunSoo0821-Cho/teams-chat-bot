@@ -1,7 +1,13 @@
 import os
 import logging
 import asyncio
+import sys
+
+if sys.platform == "win32":
+    asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
+
 from fastapi import FastAPI, Request, Response
+from src.store import chat_store
 
 # print 대신 logging을 사용해 에러 추적과 레벨 관리가 가능하도록 변경 26.5.21
 logging.basicConfig(level=logging.INFO)
@@ -41,8 +47,12 @@ from contextlib import asynccontextmanager
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     async with retriever_lifespan(app):
+        await chat_store.setup()
         asyncio.create_task(_run_notion_sync())
-        yield
+        try:
+            yield
+        finally:
+            await chat_store.teardown()
 
 # 3. FastAPI 앱 생성
 app = FastAPI(lifespan=lifespan)
@@ -92,7 +102,7 @@ async def test_endpoint(query: str):
     """
     logger.info(f"테스트 요청 수신: {query}")
     try:
-        bot_reply = ask_chatbot(query, "test_user")  # ask_chatbot 시그니처 변경으로 user_id 추가, 테스트용 고정값 사용 26.5.27
+        bot_reply = await ask_chatbot(query, "test_user")  # ask_chatbot 시그니처 변경으로 user_id 추가, 테스트용 고정값 사용 26.5.27
         return {"status": "success", "query": query, "reply": bot_reply}
     except Exception as e:
         return {"status": "error", "message": str(e)}
@@ -112,5 +122,15 @@ if __name__ == "__main__":
     import uvicorn
 
     port = int(os.environ.get("PORT", 3978))
-    # host를 0.0.0.0으로 설정하여 외부 접속 허용
-    uvicorn.run(app, host="0.0.0.0", port=port)
+
+    if sys.platform == "win32":
+        # Windows + psycopg async: uvicorn 의 기본 loop(Proactor) 우회해서
+        # 명시적으로 SelectorEventLoop 사용
+        import selectors
+        loop = asyncio.SelectorEventLoop(selectors.SelectSelector())
+        asyncio.set_event_loop(loop)
+        config = uvicorn.Config(app=app, host="0.0.0.0", port=port)
+        server = uvicorn.Server(config)
+        loop.run_until_complete(server.serve())
+    else:
+        uvicorn.run(app, host="0.0.0.0", port=port)
