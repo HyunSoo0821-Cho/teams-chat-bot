@@ -1,7 +1,7 @@
 import asyncio
 import logging
 from botbuilder.core import ActivityHandler, TurnContext
-from botbuilder.schema import Activity, ActivityTypes, ChannelAccount
+from botbuilder.schema import Activity, ActivityTypes, ChannelAccount, TextFormatTypes
 from src.rag.chain import ask_chatbot, stream_chatbot
 
 logger = logging.getLogger(__name__)
@@ -33,7 +33,7 @@ class MyBot(ActivityHandler):
                     token_count = 0
 
             if accumulated:
-                update = Activity(id=reply_id, type=ActivityTypes.message, text=accumulated)
+                update = Activity(id=reply_id, type=ActivityTypes.message, text=accumulated, text_format=TextFormatTypes.markdown)
                 await turn_context.update_activity(update)
 
         except Exception as e:

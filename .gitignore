@@ -11,3 +11,6 @@ data/
 devTools/
 *.db
 notion_sync_state.json
+*.png
+qa_*.py
+test_config.py

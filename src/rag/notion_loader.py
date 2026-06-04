@@ -91,6 +91,7 @@ def fetch_rag_pages() -> list[dict]:
                     "title": _get_title(item),
                     "last_edited_time": item["last_edited_time"],
                     "타입": _get_types(item),
+                    "url": item.get("url", ""),
                 })
         if not res.get("has_more"):
             break
@@ -197,6 +198,7 @@ def sync_notion_to_pinecone() -> dict:
                     "notion_id": pid,
                     "타입": ", ".join(page["타입"]),
                     "last_edited_time": page["last_edited_time"],
+                    "url": page["url"],
                 }
             )
             chunks = splitter.split_documents([doc])

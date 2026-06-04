@@ -131,4 +131,10 @@ def format_docs(docs):
     """검색된 문서 객체를 프롬프트에 넣을 수 있는 하나의 문자열로 포매팅합니다."""
     if not docs:
         return "관련 문서 없음"
-    return "\n\n".join([f"내용: {doc.page_content}\n출처: {doc.metadata.get('source', '알 수 없음')}" for doc in docs])
+    
+    result = []
+    for doc in docs:
+        source = doc.metadata.get("source", "알 수 없음")
+        url = doc.metadata.get("url", "")
+        result.append(f"내용: {doc.page_content}\n제목: {source}\nURL: {url}")
+    return "\n\n".join(result)
