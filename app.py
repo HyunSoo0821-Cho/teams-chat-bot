@@ -122,5 +122,15 @@ if __name__ == "__main__":
     import uvicorn
 
     port = int(os.environ.get("PORT", 3978))
-    # host를 0.0.0.0으로 설정하여 외부 접속 허용
-    uvicorn.run(app, host="0.0.0.0", port=port)
+
+    if sys.platform == "win32":
+        # Windows + psycopg async: uvicorn 의 기본 loop(Proactor) 우회해서
+        # 명시적으로 SelectorEventLoop 사용
+        import selectors
+        loop = asyncio.SelectorEventLoop(selectors.SelectSelector())
+        asyncio.set_event_loop(loop)
+        config = uvicorn.Config(app=app, host="0.0.0.0", port=port)
+        server = uvicorn.Server(config)
+        loop.run_until_complete(server.serve())
+    else:
+        uvicorn.run(app, host="0.0.0.0", port=port)
