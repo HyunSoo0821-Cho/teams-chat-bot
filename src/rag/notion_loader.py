@@ -48,10 +48,10 @@ def _save_sync_state(state: dict) -> None:
     try:
         with psycopg.connect(DATABASE_URL) as conn:
             conn.execute("DELETE FROM chatbot.notion_sync_state")
-            if state:
-                conn.executemany(
+            for page_id, last_edited_time in state.items():
+                conn.execute(
                     "INSERT INTO chatbot.notion_sync_state(page_id, last_edited_time) VALUES (%s, %s)",
-                    list(state.items())
+                    (page_id, last_edited_time)
                 )
     except Exception as e:
         logger.error(f"싱크 상태 저장 실패: {e}")
