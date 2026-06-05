@@ -3,12 +3,13 @@ from dotenv import load_dotenv
 from langchain_openai import ChatOpenAI
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
-from src.rag.retriever import get_retriever, rerank_documents, format_docs
+from src.rag.retriever import get_retriever, format_docs
 from src.store.chat_store import get_recent_context, record_turn
 
 load_dotenv()
 
-llm = ChatOpenAI(model="gpt-4o-mini", temperature=0)
+llm = ChatOpenAI(model="gpt-4.1-mini", temperature=0)
+rerank_llm = ChatOpenAI(model="gpt-4o-mini", temperature=0)
 
 template = """당신은 사내 규정 및 가이드를 친절하고 정확하게 안내하는 AI 비서입니다.
 아래 제공된 [참고 문서]의 내용만을 바탕으로 사용자의 [질문]에 답변하세요.
@@ -31,6 +32,38 @@ template = """당신은 사내 규정 및 가이드를 친절하고 정확하게
 prompt = ChatPromptTemplate.from_template(template)
 
 
+async def _llm_rerank(question: str, docs: list) -> list:
+    if not docs:
+        return []
+    doc_list = "\n".join([
+        f"{i+1}. [{doc.metadata.get('source', '')}] {doc.page_content[:300]}"
+        for i, doc in enumerate(docs)
+    ])
+    rerank_prompt = f"""당신은 사내 규정 문서 관련성 평가 전문가입니다.
+
+[질문]: {question}
+
+아래 문서 중 질문에 직접 답변할 수 있는 내용이 포함된 문서 번호를 최대 3개 선택하세요.
+
+선별 기준:
+- 질문의 핵심 주제(규정, 절차, 기준 등)가 명확히 포함된 문서만 선택
+- 유사 단어만 포함되고 실제 답변 내용이 없는 문서는 제외
+- 해당 문서가 없으면 "없음"으로만 답변
+
+출력 형식: 번호만 쉼표로 구분 (예: 1, 3) 또는 없음
+
+{doc_list}"""
+    try:
+        response = await rerank_llm.ainvoke(rerank_prompt)
+        content = response.content.strip()
+        if "없음" in content:
+            return []
+        indices = [int(x.strip()) - 1 for x in content.split(",") if x.strip().isdigit()]
+        return [docs[i] for i in indices if 0 <= i < len(docs)]
+    except Exception:
+        return docs[:3]
+
+
 async def ask_chatbot(question: str, user_id: str) -> str:
     try:
         retriever = get_retriever()
@@ -41,7 +74,7 @@ async def ask_chatbot(question: str, user_id: str) -> str:
         history = "\n".join([f"{h['role']}: {h['content']}" for h in history_list]) or "없음"
 
         initial_docs = await asyncio.to_thread(retriever.invoke, question)
-        final_docs = await asyncio.to_thread(rerank_documents, question, initial_docs)
+        final_docs = await _llm_rerank(question, initial_docs)
         context = format_docs(final_docs)
 
         chain = prompt | llm | StrOutputParser()
@@ -68,7 +101,7 @@ async def stream_chatbot(question: str, user_id: str):
         history = "\n".join([f"{h['role']}: {h['content']}" for h in history_list]) or "없음"
 
         initial_docs = await asyncio.to_thread(retriever.invoke, question)
-        final_docs = await asyncio.to_thread(rerank_documents, question, initial_docs)
+        final_docs = await _llm_rerank(question, initial_docs)
         context = format_docs(final_docs)
 
         chain = prompt | llm | StrOutputParser()

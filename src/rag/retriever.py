@@ -7,7 +7,6 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from langchain_openai import OpenAIEmbeddings
 from langchain_pinecone import PineconeVectorStore
-from sentence_transformers import CrossEncoder
 
 load_dotenv()
 logger = logging.getLogger(__name__)
@@ -25,28 +24,18 @@ _last_failure_time = None
 _lock = threading.Lock()
 RETRY_COOLDOWN = 5
 
-_reranker_model = None
-
 # =====================================================================
 # lifespan: 앱 시작/종료 시 1회 실행
 # =====================================================================
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    global _reranker_model
-
-    try:
-        _reranker_model = CrossEncoder("BAAI/bge-reranker-v2-m3")
-        logger.info("CrossEncoder 로드 성공!")
-    except Exception as e:
-        logger.error(f"CrossEncoder 로드 실패: {e}")
-
     yield
 
 # =====================================================================
 
 def get_vectorstore():
     """ Pinecone 연결을 반환하되,
-    - 연결 실패 시 RETRY_COOLDOWN(30초) 후 자동 재시도
+    - 연결 실패 시 RETRY_COOLDOWN(5초) 후 자동 재시도
     - threading.Lock으로 동시 요청 시 중복 연결 방지
     """
     global _global_vectorstore, _last_failure_time
@@ -81,16 +70,6 @@ def get_vectorstore():
             logger.error(f"PineconeVectorStore 연결 실패: {e}")
             _last_failure_time = time.time()
             return None
-# =====================================================================
-# 리랭킹이 적용된 검색기(Retriever) 및 포매터 설정
-# =====================================================================
-
-def get_reranker():
-    if _reranker_model is None:
-        logger.error("CrossEncoder 로드에 실패하여 리랭킹을 사용할 수 없습니다.")
-        return None
-    return _reranker_model
-
 def get_retriever():
     vectorstore = get_vectorstore()
     if vectorstore is None:
@@ -101,31 +80,6 @@ def get_retriever():
         search_type="similarity_score_threshold",
         search_kwargs={"k": 10, "score_threshold": 0.3}
     )
-
-def rerank_documents(question: str, docs: list) -> list:
-    """검색된 문서들을 질문과 함께 리랭킹하여 최상위 3개 문서 선택"""
-    if not docs:
-        return []
-
-    reranker_model = get_reranker()
-    if reranker_model is None:
-        raise RuntimeError("CrossEncoder 로드 실패로 리랭킹을 수행할 수 없습니다.")
-    
-    pairs = [(question, doc.page_content) for doc in docs]
-    scores = reranker_model.predict(pairs)
-
-    for idx, score in enumerate(scores):
-        docs[idx].metadata["rerank_score"] = float(score)
-
-    ranked_docs = sorted(docs, key=lambda x: x.metadata["rerank_score"], reverse=True)
-    final_docs = [doc for doc in ranked_docs if doc.metadata["rerank_score"] >= 0.3][:3]
-
-    if not final_docs:
-        logger.info("[Reranker] 모든 문서가 임계치(0.3) 미달입니다.")
-        return []
-
-    return final_docs
-
 
 def format_docs(docs):
     """검색된 문서 객체를 프롬프트에 넣을 수 있는 하나의 문자열로 포매팅합니다."""
