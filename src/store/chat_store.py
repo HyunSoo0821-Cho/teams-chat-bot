@@ -65,6 +65,12 @@ _DDL = [
     )
     """,
     "CREATE INDEX IF NOT EXISTS idx_tx_time ON chatbot.transcripts(ts)",
+    """
+    CREATE TABLE IF NOT EXISTS chatbot.notion_sync_state (
+        page_id          TEXT PRIMARY KEY,
+        last_edited_time TEXT NOT NULL
+    )
+    """,
 ]
 
 
