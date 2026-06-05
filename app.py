@@ -7,6 +7,7 @@ if sys.platform == "win32":
     asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
 
 from fastapi import FastAPI, Request, Response
+from fastapi.responses import JSONResponse
 from src.store import chat_store
 
 # print 대신 logging을 사용해 에러 추적과 레벨 관리가 가능하도록 변경 26.5.21
@@ -102,10 +103,16 @@ async def test_endpoint(query: str):
     """
     logger.info(f"테스트 요청 수신: {query}")
     try:
-        bot_reply = await ask_chatbot(query, "test_user")  # ask_chatbot 시그니처 변경으로 user_id 추가, 테스트용 고정값 사용 26.5.27
-        return {"status": "success", "query": query, "reply": bot_reply}
+        bot_reply = await ask_chatbot(query, "test_user")
+        return JSONResponse(
+            content={"status": "success", "query": query, "reply": bot_reply},
+            media_type="application/json; charset=utf-8"
+        )
     except Exception as e:
-        return {"status": "error", "message": str(e)}
+        return JSONResponse(
+            content={"status": "error", "message": str(e)},
+            media_type="application/json; charset=utf-8"
+        )
     
 
 # 수동 싱크 엔드포인트
