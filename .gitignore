@@ -11,3 +11,4 @@ data/
 devTools/
 *.db
 notion_sync_state.json
+.claude

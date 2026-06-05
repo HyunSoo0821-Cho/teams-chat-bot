@@ -5,7 +5,7 @@
 | **목적** | 사내 문서 데이터 기반 RAG 챗봇 구축 및 MS Teams 연동 | 
 | **플랫폼** | Microsoft Teams | 
 | **주요 기술** | Python, LangChain, Pinecone, OpenAI API, FastAPI, Bot Framework, Notion API | 
-| **최종 업데이트** | 2026-06-01 | 
+| **최종 업데이트** | 2026-06-05 | 
 
 <br>
 
@@ -29,7 +29,7 @@ teams-rag-chatbot/
 │   │   ├── retriever.py      (Pinecone 벡터 검색 및 CrossEncoder 리랭킹)
 │   │   └── notion_loader.py  (Notion API 연동, Pinecone 자동 싱크)
 │   └── store/
-│       └── chat_store.py     (SQLite 기반 대화 히스토리 및 트랜스크립트 저장)
+│       └── chat_store.py     (PostgreSQL 기반 대화 히스토리 및 트랜스크립트 저장)
 ├── legacy/
 │   └── (초기 R&D 파일: rag_chatbot_v1~3.py, alan_api.py 등)
 ├── rag-chatbot-app/
@@ -63,12 +63,12 @@ teams-rag-chatbot/
 사용자가 Teams에서 질문을 입력하면 아래 파이프라인을 통해 답변이 생성됩니다.
 
 1. **수신:** Teams 메시지가 FastAPI `/api/messages`로 전달되고, Bot Framework가 `handler.py`의 `on_message_activity`를 호출합니다.
-2. **히스토리 로드:** `chat_store.py`에서 해당 사용자의 최근 5턴 대화 이력을 SQLite에서 조회합니다. (24시간 TTL)
+2. **히스토리 로드:** `chat_store.py`에서 해당 사용자의 최근 5턴 대화 이력을 PostgreSQL에서 조회합니다. (24시간 TTL)
 3. **임베딩 및 검색 (Pinecone):** 질문을 `text-embedding-3-small`로 벡터화하여 Pinecone에서 유사도 상위 10개 문서를 검색합니다. (유사도 임계값 0.3 이상)
 4. **리랭킹 (CrossEncoder):** `BAAI/bge-reranker-v2-m3` 모델로 검색 결과를 재정렬하여 상위 3개 문서를 선택합니다. (리랭킹 임계값 0.5 이상)
 5. **답변 생성 (LLM):** 이전 대화 + 검색 문서 + 질문을 프롬프트에 결합하여 `gpt-4o-mini`로 답변을 생성합니다.
 6. **스트리밍 응답:** `chain.astream()`으로 토큰 단위 스트리밍하며, 15토큰마다 `update_activity()`로 Teams 메시지를 실시간 갱신합니다.
-7. **히스토리 저장:** 완성된 질문/답변 쌍을 SQLite `chat_context` 및 `transcripts` 테이블에 저장합니다.
+7. **히스토리 저장:** 완성된 질문/답변 쌍을 PostgreSQL `chat_context` 및 `transcripts` 테이블에 저장합니다.
 
 <br>
 
@@ -82,7 +82,7 @@ source .venv/bin/activate  # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ~~~
 
-### 2. 환경 변수 설정 (.env)
+### 2. 환경 변수 설정 (.env) [.env파일 또는 api key들은 render -> Environment에서 확인가능합니다. 창영님도 보유 중 입니다.]
 
 프로젝트 루트 디렉토리에 `.env` 파일 생성 후 아래 키를 입력합니다.
 
@@ -92,6 +92,7 @@ OPENAI_API_KEY=your_openai_api_key_here
 NOTION_API_KEY=your_notion_api_key_here
 MICROSOFT_APP_ID=your_azure_bot_app_id_here
 MICROSOFT_APP_PASSWORD=your_azure_bot_password_here
+DATABASE_URL=postgresql://user:password@host:5432/dbname
 ~~~
 
 ### 3. 챗봇 서버 실행
@@ -109,7 +110,11 @@ python app.py
 Notion 문서가 업데이트된 경우 아래 엔드포인트로 즉시 싱크할 수 있습니다.
 
 ~~~bash
+# 증분 싱크 (변경된 페이지만)
 curl -X POST http://localhost:3978/api/sync
+
+# 전체 싱크 (모든 페이지 재업로드)
+curl -X POST http://localhost:3978/api/sync?full=true
 ~~~
 
 ### 5. 로컬 Teams 테스트
@@ -120,29 +125,18 @@ teamsapptester start --app-endpoint http://localhost:3978/api/messages
 
 <br>
 
-## 챗봇 핵심 성과 지표 (KPI)
-
-1. **탐색 시간 감소 관련 지표** (기존 노션 탐색 -> 챗봇 검색)
-2. **셀프서비스 전환율 지표** (관련 부서 문의 -> 챗봇으로 스스로 해결)
-3. **답변의 신뢰성 관련 지표** (인용 포함, 답변 유용성 설문 등)
-
-<br>
-
 ## 추후 고도화 계획
 
-**1. 만족도 조사 방식 고도화**
+**만족도 조사 방식 고도화 [창영님이 진행하시기로 했습니다.]**
 * (MVP 단계) 응답 종료 후 Google Form 링크를 제공하여 대화 만족도 수집
 * (고도화 단계) Teams 앱 내에 네이티브 설문 UI 임베딩
-
-**2. Microsoft Graph API 연동 기반 사용자 식별 및 접근 권한(ACL) 제어**
-* 질문자의 소속 법인, 부서, 직급 정보를 Graph API로 식별
-* 사용자 권한 등급에 따라 검색 가능한 문서 범위 제한
-
-**3. Adaptive Card를 활용한 Teams 챗봇 응답 UI 개선**
-* 단순 텍스트 응답 대신 Adaptive Cards 포맷으로 가독성 향상
 
 **[완료] 대화 히스토리(History) 및 멀티턴(Multi-turn) 구현**
 * SQLite 기반 `chat_store.py`로 구현 완료 (2026-05-27)
 
 **[완료] Notion API 연동 및 자동 싱크**
 * 노션 페이지 변경 시 Pinecone 벡터 DB 자동 업데이트 (2026-06-01)
+
+**[완료] SQLite → PostgreSQL 마이그레이션**
+* 대화 히스토리 및 트랜스크립트 저장소를 PostgreSQL로 전환 (2026-06-05)
+* PII(전화번호, 이메일) 마스킹 처리 추가

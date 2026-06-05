@@ -1,7 +1,7 @@
 import os
-import json
 import logging
 import hashlib
+import psycopg
 from notion_client import Client
 from dotenv import load_dotenv
 from langchain_core.documents import Document
@@ -17,9 +17,9 @@ logger = logging.getLogger(__name__)
 NOTION_API_KEY = os.getenv("NOTION_API_KEY")
 PINECONE_API_KEY = os.getenv("PINECONE_API_KEY")
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
+DATABASE_URL = os.getenv("DATABASE_URL")
 INDEX_NAME = "est-chatbot-index"
 EMBEDDING_MODEL = "text-embedding-3-small"
-SYNC_STATE_PATH = "notion_sync_state.json"
 
 # 타입 태그 기준 포함 카테고리
 INCLUDED_TYPES = {"복지/지원", "인사제도", "서비스/시설", "프로세스/내규", "행정/계약/품의", "메뉴얼", "SW인프라팀"}
@@ -29,15 +29,32 @@ UNTAGGED_INCLUDE_KEYWORDS = ("가이드", "안내", "메뉴얼", "매뉴얼", "�
 
 
 def _load_sync_state() -> dict:
-    if os.path.exists(SYNC_STATE_PATH):
-        with open(SYNC_STATE_PATH, "r", encoding="utf-8") as f:
-            return json.load(f)
-    return {}
+    if not DATABASE_URL:
+        return {}
+    try:
+        with psycopg.connect(DATABASE_URL) as conn:
+            rows = conn.execute(
+                "SELECT page_id, last_edited_time FROM chatbot.notion_sync_state"
+            ).fetchall()
+            return {r[0]: r[1] for r in rows}
+    except Exception as e:
+        logger.warning(f"싱크 상태 로드 실패, 전체 싱크 수행: {e}")
+        return {}
 
 
 def _save_sync_state(state: dict) -> None:
-    with open(SYNC_STATE_PATH, "w", encoding="utf-8") as f:
-        json.dump(state, f, ensure_ascii=False, indent=2)
+    if not DATABASE_URL:
+        return
+    try:
+        with psycopg.connect(DATABASE_URL) as conn:
+            conn.execute("DELETE FROM chatbot.notion_sync_state")
+            if state:
+                conn.executemany(
+                    "INSERT INTO chatbot.notion_sync_state(page_id, last_edited_time) VALUES (%s, %s)",
+                    list(state.items())
+                )
+    except Exception as e:
+        logger.error(f"싱크 상태 저장 실패: {e}")
 
 
 def _page_id_hash(page_id: str) -> str:
