@@ -15,14 +15,9 @@ python-dotenv==1.2.1
 requests==2.32.5
 
 # --- Document Processing ---
-unstructured
-pypdf
-markdown
 langchain==1.2.10
 langchain-community==0.4.1
 langchain-text-splitters
 langchain-openai
 langchain-pinecone==0.2.13
-huggingface_hub==0.36.2 # Hugging Face 모델 관리
-sentence-transformers>=3.0.0 # 리랭킹을 위한 CrossEncoder 모델
 notion-client>=2.2.1
