@@ -21,7 +21,7 @@ from botbuilder.schema import Activity
 
 from src.bot.handler import MyBot
 from src.rag.chain import ask_chatbot
-from src.rag.notion_loader import sync_notion_to_pinecone
+from src.rag.notion_loader import sync_notion_to_pinecone, _save_sync_state
 from src.rag.retriever import lifespan as retriever_lifespan
 
 # 키 없이 서버가 켜진 뒤 런타임에 실패하는 문제를 방지하기 위해 시작 시 검증 26.5.21
@@ -110,8 +110,10 @@ async def test_endpoint(query: str):
 
 # 수동 싱크 엔드포인트
 @app.post("/api/sync")
-async def sync_notion():
+async def sync_notion(full:bool = False):
     try:
+        if full:
+            _save_sync_state({})  # 전체 싱크를 위해 상태 초기화
         result = await asyncio.to_thread(sync_notion_to_pinecone)
         return {"status": "success", "result": result}
     except Exception as e:
