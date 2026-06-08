@@ -11,7 +11,8 @@ load_dotenv()
 llm = ChatOpenAI(model="gpt-4.1-mini", temperature=0)
 rerank_llm = ChatOpenAI(model="gpt-4o-mini", temperature=0)
 
-"template": """당신은 사내 규정 문서를 분석하여 직원 질문에 답변하는 AI 비서입니다.
+# CoT 시스템 프롬프트
+template="""당신은 사내 규정 문서를 분석하여 직원 질문에 답변하는 AI 비서입니다.
 
 답변 전 반드시 아래 순서로 생각하세요.
 
