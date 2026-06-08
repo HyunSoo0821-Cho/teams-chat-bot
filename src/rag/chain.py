@@ -57,7 +57,7 @@ URL: https://www.notion.so/aaa
 [질문]
 {question}
 
-답변:""",
+답변:"""
 
 prompt = ChatPromptTemplate.from_template(template)
 
