@@ -125,7 +125,7 @@ teams-rag-chatbot/
 ⑫ 답변 하단 출처(노션 페이지 제목 + URL) 확인 및 클릭
 
 **[시스템 — 저장]**
-⑬ 질문/답변 쌍을 PostgreSQL `chat_context`(TTL 24h) 및 `transcripts`(보관 3년) 테이블에 저장
+⑬ 질문/답변 쌍을 PostgreSQL `chat_context`(TTL 24h) 및 `transcripts`(보관 영구) 테이블에 저장
 
 ---
 
@@ -245,7 +245,8 @@ teamsapptester start --app-endpoint http://localhost:3978/api/messages
 
 **[완료] SQLite → PostgreSQL 마이그레이션**
 * 대화 히스토리 및 트랜스크립트 저장소를 PostgreSQL로 전환 (2026-06-05)
-* PII(전화번호, 이메일) 마스킹 처리 추가
+* Transcripts에 PII(전화번호, 이메일) 마스킹 적용
+* Chat Context에는 PII(전화번호, 이메일) 마스킹 미적용
 
 **[완료] CrossEncoder → LLM 리랭킹 전환**
 * 로컬 CrossEncoder(CPU 66초, 1.5GB RAM) → GPT-4o-mini API 리랭킹으로 교체 (2026-06-06)
