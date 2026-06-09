@@ -1,25 +1,13 @@
-import asyncio
 import logging
+import os
 from botbuilder.core import ActivityHandler, TurnContext
-from botbuilder.schema import Activity, ActivityTypes, ChannelAccount, TextFormatTypes
+from botbuilder.schema import Activity, ActivityTypes, Attachment, ChannelAccount, TextFormatTypes
 from src.rag.chain import ask_chatbot, stream_chatbot
 
 logger = logging.getLogger(__name__)
 
-LOADING_FRAMES = [
-    '💊 ░░░░░░░░', 
-    '■■ 💊 ░░░░░', 
-    '■■■■ 💊 ░░', 
-    '■■■■■■ 💊 '
-]
-
-async def _animate_loading(turn_context: TurnContext, reply_id: str, stop_event: asyncio.Event):
-    i = 0
-    while not stop_event.is_set():
-        update = Activity(id=reply_id, type=ActivityTypes.message, text=LOADING_FRAMES[i % len(LOADING_FRAMES)])
-        await turn_context.update_activity(update)
-        i += 1
-        await asyncio.sleep(0.5)
+_BASE_URL = os.environ.get("BASE_URL", "http://localhost:3978")
+_LOADING_GIF_URL = f"{_BASE_URL}/static/loading.gif"
 
 
 class MyBot(ActivityHandler):
@@ -33,21 +21,29 @@ class MyBot(ActivityHandler):
         user_id = turn_context.activity.from_property.id
 
         await turn_context.send_activity(Activity(type=ActivityTypes.typing))
-        initial_response = await turn_context.send_activity(LOADING_FRAMES[0])
-        reply_id = initial_response.id
 
-        stop_event = asyncio.Event()
-        animation_task = asyncio.create_task(_animate_loading(turn_context, reply_id, stop_event))
+        loading_activity = Activity(
+            type=ActivityTypes.message,
+            attachments=[Attachment(
+                content_type="application/vnd.microsoft.card.adaptive",
+                content={
+                    "type": "AdaptiveCard",
+                    "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+                    "version": "1.5",
+                    "body": [{"type": "Image", "url": _LOADING_GIF_URL, "width": "400px"}],
+                    "padding": "None"
+                }
+            )]
+        )
+
+        initial_response = await turn_context.send_activity(loading_activity)
+        reply_id = initial_response.id
 
         accumulated = ""
         token_count = 0
 
         try:
             async for chunk in stream_chatbot(user_text, user_id):
-                if not stop_event.is_set():
-                    stop_event.set()
-                    animation_task.cancel()
-
                 accumulated += chunk
                 token_count += 1
 
@@ -61,8 +57,6 @@ class MyBot(ActivityHandler):
                 await turn_context.update_activity(update)
 
         except Exception as e:
-            stop_event.set()
-            animation_task.cancel()
             logger.error(f"stream_chatbot 오류: {e}", exc_info=True)
             await turn_context.send_activity("오류가 발생했습니다. 잠시 후 다시 시도해주세요.")
 
