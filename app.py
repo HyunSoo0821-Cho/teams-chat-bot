@@ -8,6 +8,7 @@ if sys.platform == "win32":
 
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from src.store import chat_store
 
 # print 대신 logging을 사용해 에러 추적과 레벨 관리가 가능하도록 변경 26.5.21
@@ -55,6 +56,7 @@ async def lifespan(app: FastAPI):
 
 # 3. FastAPI 앱 생성
 app = FastAPI(lifespan=lifespan)
+app.mount("/static", StaticFiles(directory="src/static"), name="static")
 
 async def _run_notion_sync():
     try:
@@ -138,6 +140,6 @@ if __name__ == "__main__":
         asyncio.set_event_loop(loop)
         config = uvicorn.Config(app=app, host="0.0.0.0", port=port)
         server = uvicorn.Server(config)
-        loop.run_until_complete(server.serve())
+        loop.run_until_complete(server.serve()) 
     else:
         uvicorn.run(app, host="0.0.0.0", port=port)
