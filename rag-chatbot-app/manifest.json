@@ -1,8 +1,8 @@
 {
     "$schema": "https://developer.microsoft.com/en-us/json-schemas/teams/v1.16/MicrosoftTeams.schema.json",
     "manifestVersion": "1.16",
-    "version": "1.0.0",
-    "id": "c62e5306-6086-4c48-932d-944654515557",
+    "version": "1.0.4",
+    "id": "0732d538-ee52-4455-91df-d0a6ce323b2f",
     "packageName": "com.estsoft.ragbot",
     "developer": {
         "name": "EST_LAB",
@@ -25,7 +25,7 @@
     "accentColor": "#6264A7",
     "bots": [
         {
-            "botId": "1b515083-a700-42ce-96a1-65b85b59f1eb",
+            "botId": "4e1b541c-b4e9-46c8-a70e-2a54e6f259e3",
             "scopes": [
                 "personal"
             ],

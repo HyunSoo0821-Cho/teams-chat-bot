@@ -37,7 +37,8 @@ _validate_env()
 # 1. 봇 설정
 APP_ID = os.environ.get("MICROSOFT_APP_ID", "")
 APP_PASSWORD = os.environ.get("MICROSOFT_APP_PASSWORD", "")
-SETTINGS = BotFrameworkAdapterSettings(APP_ID, APP_PASSWORD)
+TENANT_ID = os.environ.get("MICROSOFT_TENANT_ID", "")
+SETTINGS = BotFrameworkAdapterSettings(APP_ID, APP_PASSWORD, channel_auth_tenant=TENANT_ID or None)
 ADAPTER = BotFrameworkAdapter(SETTINGS)
 
 # 2. 봇 객체 생성
