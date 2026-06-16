@@ -1,6 +1,6 @@
 {
     "$schema": "https://developer.microsoft.com/en-us/json-schemas/teams/v1.16/MicrosoftTeams.schema.json",
-    "manifestVersion": "1.16",
+    "manifestVersion": "1.25",
     "version": "1.0.4",
     "id": "0732d538-ee52-4455-91df-d0a6ce323b2f",
     "packageName": "com.estsoft.ragbot",
