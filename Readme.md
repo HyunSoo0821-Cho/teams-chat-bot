@@ -251,3 +251,7 @@ teamsapptester start --app-endpoint http://localhost:3978/api/messages
 **[완료] CrossEncoder → LLM 리랭킹 전환**
 * 로컬 CrossEncoder(CPU 66초, 1.5GB RAM) → GPT-4o-mini API 리랭킹으로 교체 (2026-06-06)
 * 답변 생성 모델 gpt-4o-mini → gpt-4.1-mini 업그레이드
+
+**추가하면 좋은 것**
+* 현재 답변 시 텍스트만 나옵니다 근데 Notion에 이미지랑 같이있는 DB에서 이미지도 가져오는 것도 좋을거 같습니다.
+* 향후 부서·법인·직급별 제한 문서가 포함될 경우, 챗봇 검색 시 Teams 사용자별 권한 필터링 적용
