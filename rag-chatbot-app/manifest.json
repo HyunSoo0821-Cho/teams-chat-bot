@@ -1,9 +1,8 @@
 {
-    "$schema": "https://developer.microsoft.com/en-us/json-schemas/teams/v1.16/MicrosoftTeams.schema.json",
+    "$schema": "https://developer.microsoft.com/en-us/json-schemas/teams/v1.25/MicrosoftTeams.schema.json",
     "manifestVersion": "1.25",
     "version": "1.0.4",
     "id": "0732d538-ee52-4455-91df-d0a6ce323b2f",
-    "packageName": "com.estsoft.ragbot",
     "developer": {
         "name": "EST_LAB",
         "websiteUrl": "https://www.estsoft.ai",
@@ -38,7 +37,7 @@
                     ],
                     "commands": [
                         {
-                            "title": "/도움말",
+                            "title": "help",
                             "description": "사용 가능한 명령어 안내"
                         }
                     ]
@@ -50,5 +49,8 @@
         "identity",
         "messageTeamMembers"
     ],
-    "validDomains": []
+    "validDomains": [
+        "teams-rag-chatbot.onrender.com",
+        "token.botframework.com"
+    ]
 }
