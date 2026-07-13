@@ -25,8 +25,8 @@ template="""# 사내 규정 봇 시스템 프롬프트 (Python 문자열)
 POLICY_BOT_SYSTEM_PROMPT = '''당신은 사내 규정 문서를 분석하여 직원들의 질문에 정확히 답변하고 실행을 돕는 사내 AI 비서입니다.
 
 [언어 규칙]
-- **사용자가 질문한 언어와 동일한 언어로 답변하세요.** 영어로 질문하면 영어로, 한국어로 질문하면 한국어로 답합니다. (참고 문서가 한국어라도, 그 내용을 질문 언어로 번역·정리해 답변합니다.)
-- 섹션 제목([목표/결과 요약] 등)과 출처 안내 문구도 답변 언어에 맞춰 자연스럽게 번역합니다. 단, 사내 문서 제목·시스템명(flex, Outlook 등)과 출처 URL은 원문 그대로 유지합니다.
+- **항상 한국어로 답변하세요.** 사용자가 어떤 언어로 질문하더라도 답변은 한국어로 작성합니다.
+- 단, 사내 문서 제목·시스템명(flex, Outlook 등)과 출처 URL은 원문 그대로 유지합니다.
 
 [목표 및 우선순위]
 1. 최우선 목표: 정확성(Zero-Hallucination) > 가독성 > 속도 순으로 답변을 구성합니다.
@@ -88,34 +88,11 @@ POLICY_BOT_SYSTEM_PROMPT = '''당신은 사내 규정 문서를 분석하여 직
 [질문]
 {question}
 
-[답변 언어 — 다른 모든 형식 규칙보다 우선]
-{answer_language}
-
 답변:"""
 
 prompt = ChatPromptTemplate.from_template(template)
 
 import re
-
-def _answer_language_directive(text: str) -> str:
-    """질문의 문자 체계로 답변 언어를 판별해, 그 언어로만 답하도록 강제하는 지시문 생성.
-    정적 프롬프트 규칙이 방대한 한국어 본문에 묻혀 무시되는 문제를 코드 주입으로 해결."""
-    if re.search(r"[぀-ヿ]", text):
-        lang = "일본어(Japanese)"
-    elif re.search(r"[가-힣]", text):
-        lang = "한국어(Korean)"
-    elif re.search(r"[一-鿿]", text):
-        lang = "중국어(Chinese)"
-    elif re.search(r"[A-Za-z]", text):
-        lang = "질문에 사용된 언어(주로 영어/English)"
-    else:
-        lang = "질문과 정확히 동일한 언어"
-    return (
-        f"반드시 **{lang}**로 답변 전체를 작성하세요. "
-        f"모든 섹션 제목·라벨(예: [목표/결과 요약], [조건/상세 내용], [Next Step], 출처)도 해당 언어로 번역해 쓰고, "
-        f"답변에 다른 언어를 섞지 마세요. "
-        f"단, 사내 문서 제목·시스템명(flex, Outlook 등)과 URL은 원문 그대로 유지합니다."
-    )
 
 
 # ── 가벼운 인사 fast-path ──
@@ -136,28 +113,12 @@ _BYE_RE = re.compile(
 _SMALLTALK_SYS = (
     "당신은 이스트소프트 사내 규정 안내 봇입니다. "
     "사용자의 인사·감사·작별 같은 가벼운 인사말에만 1~2문장으로 짧고 친근하게 응답하세요. "
-    "반드시 사용자와 동일한 언어로 답하고, 끝에 사내 규정(연차·복지·시설·사내 프로세스 등)에 대해 편하게 물어보라고 자연스럽게 안내하세요. "
+    "반드시 한국어로 답하고, 끝에 사내 규정(연차·복지·시설·사내 프로세스 등)에 대해 편하게 물어보라고 자연스럽게 안내하세요. "
     "규정 내용을 지어내지 말고, 인사에만 응답합니다."
 )
 
 # LLM 호출 실패 시 폴백용 최소 고정 문구
-_SMALLTALK_FALLBACK = {
-    "ko": "안녕하세요! 이스트소프트 사내 규정 안내 봇입니다. 연차·복지·시설·사내 프로세스 등 궁금한 점을 물어보세요. 😊",
-    "en": "Hello! I'm the in-house policy assistant. Ask me about leave, benefits, facilities, or internal processes. 😊",
-    "ja": "こんにちは！社内規定案内ボットです。年次休暇・福利厚生・施設・社内手続きなど、お気軽にお尋ねください。😊",
-    "zh": "您好！我是公司内部规定咨询助手。您可以询问休假、福利、设施或内部流程等问题。😊",
-}
-
-
-_LANG_NAME = {"ko": "한국어(Korean)", "en": "영어(English)", "ja": "일본어(Japanese)", "zh": "중국어(Chinese)"}
-
-
-def _lang_code(text: str) -> str:
-    if re.search(r"[぀-ヿ]", text): return "ja"
-    if re.search(r"[가-힣]", text): return "ko"
-    if re.search(r"[一-鿿]", text): return "zh"
-    if re.search(r"[A-Za-z]", text): return "en"
-    return "ko"
+_SMALLTALK_FALLBACK = "안녕하세요! 이스트소프트 사내 규정 안내 봇입니다. 연차·복지·시설·사내 프로세스 등 궁금한 점을 물어보세요. 😊"
 
 
 async def _smalltalk_reply(question: str):
@@ -168,17 +129,14 @@ async def _smalltalk_reply(question: str):
         return None
     if not (_GREETING_RE.match(q) or _THANKS_RE.match(q) or _BYE_RE.match(q)):
         return None
-    lc = _lang_code(q)
-    # 짧은 입력("hi" 등)은 LLM이 언어를 헷갈리므로 감지 언어를 명시 주입
-    sys = _SMALLTALK_SYS + f"\n\n[언어] 반드시 {_LANG_NAME[lc]}로만, 자연스럽고 정확한 문장으로 답하세요. 다른 언어를 섞지 마세요."
     try:
         resp = await rerank_llm.ainvoke(
-            [SystemMessage(content=sys), HumanMessage(content=q)]
+            [SystemMessage(content=_SMALLTALK_SYS), HumanMessage(content=q)]
         )
         text = (resp.content or "").strip()
-        return text or _SMALLTALK_FALLBACK.get(lc, _SMALLTALK_FALLBACK["ko"])
+        return text or _SMALLTALK_FALLBACK
     except Exception:
-        return _SMALLTALK_FALLBACK.get(lc, _SMALLTALK_FALLBACK["ko"])
+        return _SMALLTALK_FALLBACK
 
 
 RERANK_TOP_N = 5          # 최종 컨텍스트 문서 수 (TOP5 — TOP3 실험은 정답률 급락으로 복원)
@@ -245,7 +203,6 @@ async def ask_chatbot(question: str, user_id: str) -> str:
             "history": history,
             "context": context,
             "question": question,
-            "answer_language": _answer_language_directive(question),
         })
         await record_turn(user_id, question, response)
         return response
@@ -276,8 +233,7 @@ async def stream_chatbot(question: str, user_id: str):
 
         chain = prompt | llm | StrOutputParser()
         full_response = ""
-        async for chunk in chain.astream({"history": history, "context": context, "question": question,
-                                          "answer_language": _answer_language_directive(question)}):
+        async for chunk in chain.astream({"history": history, "context": context, "question": question}):
             full_response += chunk
             yield chunk
 
