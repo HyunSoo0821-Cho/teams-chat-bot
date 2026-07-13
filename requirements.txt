@@ -15,6 +15,10 @@ aiofiles==25.1.0
 python-dotenv==1.2.1
 requests==2.32.5
 
+# --- Auth (Entra ID SSO) ---
+msal==1.37.0
+itsdangerous==2.2.0
+
 # --- Document Processing ---
 langchain==1.2.10
 langchain-community==0.4.1

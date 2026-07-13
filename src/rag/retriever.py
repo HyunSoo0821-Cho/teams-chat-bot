@@ -76,9 +76,11 @@ def get_retriever():
         logger.error("벡터DB 연결 실패: Pinecone 연결이 원활하지 않습니다.")
         return None
 
+    # k=15로 후보를 넉넉히 뽑은 뒤(문장유사도 1차 필터), LLM 리랭커가 TOP5를 선별한다.
+    # (k=8 실험은 정답률 급락으로 복원 — eval/tune_result.md)
     return vectorstore.as_retriever(
         search_type="similarity_score_threshold",
-        search_kwargs={"k": 10, "score_threshold": 0.3}
+        search_kwargs={"k": 15, "score_threshold": 0.3}
     )
 
 def format_docs(docs):

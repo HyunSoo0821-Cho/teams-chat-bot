@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>챗봇 답변 미리보기 (개발용)</title>
+<style>
+  :root { --accent: #6264A7; }
+  * { box-sizing: border-box; }
+  body {
+    font-family: "Segoe UI", -apple-system, "Malgun Gothic", sans-serif;
+    margin: 0; background: #f5f5f7; color: #1b1b1f;
+    display: flex; flex-direction: column; min-height: 100vh;
+  }
+  header {
+    background: var(--accent); color: #fff; padding: 16px 20px;
+  }
+  header h1 { margin: 0; font-size: 16px; font-weight: 600; }
+  header p { margin: 4px 0 0; font-size: 12px; opacity: .85; }
+  main { flex: 1; max-width: 720px; width: 100%; margin: 0 auto; padding: 20px; }
+  .bar { display: flex; gap: 8px; margin-bottom: 20px; }
+  .bar input {
+    flex: 1; padding: 12px 14px; border: 1px solid #d0d0d5; border-radius: 8px;
+    font-size: 14px; outline: none;
+  }
+  .bar input:focus { border-color: var(--accent); }
+  .bar button {
+    padding: 12px 20px; border: none; border-radius: 8px; cursor: pointer;
+    background: var(--accent); color: #fff; font-size: 14px; font-weight: 600;
+  }
+  .bar button:disabled { opacity: .5; cursor: default; }
+  .hint { font-size: 12px; color: #6b6b70; margin-bottom: 16px; }
+  .bubble {
+    background: #fff; border-radius: 12px; padding: 16px 18px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.08); line-height: 1.7; font-size: 14px;
+    white-space: normal; word-break: break-word; min-height: 40px;
+  }
+  .bubble ol, .bubble ul { margin: 8px 0; padding-left: 22px; }
+  .bubble li { margin: 3px 0; }
+  .bubble a { color: var(--accent); }
+  .bubble .src { margin-top: 12px; padding-top: 10px; border-top: 1px solid #eee; font-size: 13px; }
+  .meta { margin-top: 10px; font-size: 11px; color: #9a9aa0; }
+  .loading { color: #9a9aa0; }
+  .chips { margin-bottom: 16px; }
+  .chips span {
+    display: inline-block; margin: 0 6px 6px 0; padding: 5px 10px;
+    background: #ececf1; border-radius: 14px; font-size: 12px; cursor: pointer;
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>🤖 EST 규정 봇 — 답변 미리보기</h1>
+  <p>개발용 도구입니다. 질문을 넣고 답변 형식을 확인하며 프롬프트를 수정하세요. (Teams 렌더링과 100% 동일하진 않지만 형식 확인에 충분합니다)</p>
+</header>
+<main>
+  <div class="bar">
+    <input id="q" type="text" placeholder="질문을 입력하세요 (예: 연차 사용법)" />
+    <button id="send">전송</button>
+  </div>
+  <div class="chips">
+    <span>연차 사용법</span>
+    <span>복지포인트 사용법</span>
+    <span>경조사 지원</span>
+    <span>재택근무 규정</span>
+  </div>
+  <div class="hint">프롬프트(chain.py)를 수정한 뒤에는 <b>서버 재시작(Ctrl+C → python app.py)</b> 후 다시 전송하세요. · 각 질문은 <b>독립 처리</b>됩니다(이전 대화 영향 없음).</div>
+  <div id="out" class="bubble"><span class="loading">여기에 답변이 표시됩니다.</span></div>
+  <div id="meta" class="meta"></div>
+</main>
+
+<script>
+  const qEl = document.getElementById("q");
+  const outEl = document.getElementById("out");
+  const metaEl = document.getElementById("meta");
+  const btn = document.getElementById("send");
+
+  // 봇이 쓰는 마크다운 부분집합을 HTML로 변환 (굵게, 링크, 번호/불릿 목록, 줄바꿈)
+  function renderMarkdown(text) {
+    const esc = (s) => s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+    const lines = text.split("\n");
+    let html = "", listType = null;
+    const closeList = () => { if (listType) { html += `</${listType}>`; listType = null; } };
+    const inline = (s) => esc(s)
+      .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")
+      .replace(/\[(.+?)\]\((.+?)\)/g, '<a href="$2" target="_blank">$1</a>');
+
+    for (let raw of lines) {
+      const line = raw.trim();
+      if (line === "") { closeList(); continue; }
+      const numbered = line.match(/^\d+\.\s+(.*)$/);
+      const bulleted = line.match(/^[-*]\s+(.*)$/);
+      if (numbered) {
+        if (listType !== "ol") { closeList(); html += "<ol>"; listType = "ol"; }
+        html += `<li>${inline(numbered[1])}</li>`;
+      } else if (bulleted) {
+        if (listType !== "ul") { closeList(); html += "<ul>"; listType = "ul"; }
+        html += `<li>${inline(bulleted[1])}</li>`;
+      } else {
+        closeList();
+        const cls = line.startsWith("📎") ? ' class="src"' : "";
+        html += `<div${cls}>${inline(line)}</div>`;
+      }
+    }
+    closeList();
+    return html;
+  }
+
+  async function ask() {
+    const q = qEl.value.trim();
+    if (!q) return;
+    btn.disabled = true;
+    outEl.innerHTML = '<span class="loading">답변 생성 중… (최대 10초)</span>';
+    metaEl.textContent = "";
+    const t0 = performance.now();
+    try {
+      // 질문마다 새 user_id → 히스토리 오염 없이 독립적으로 테스트 (프롬프트 튜닝용)
+      const uid = "preview_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8);
+      const res = await fetch(
+        "/api/test?query=" + encodeURIComponent(q) + "&user_id=" + encodeURIComponent(uid)
+      );
+      const data = await res.json();
+      const secs = ((performance.now() - t0) / 1000).toFixed(1);
+      if (data.status === "success") {
+        outEl.innerHTML = renderMarkdown(data.reply);
+        metaEl.textContent = `응답 ${secs}s · 질문: "${data.query}"`;
+      } else {
+        outEl.innerHTML = '<span class="loading">오류: ' + (data.message || "알 수 없음") + "</span>";
+      }
+    } catch (e) {
+      outEl.innerHTML = '<span class="loading">요청 실패: ' + e.message + " (서버가 켜져 있나요?)</span>";
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  btn.addEventListener("click", ask);
+  qEl.addEventListener("keydown", (e) => { if (e.key === "Enter") ask(); });
+  document.querySelectorAll(".chips span").forEach((c) =>
+    c.addEventListener("click", () => { qEl.value = c.textContent; ask(); })
+  );
+</script>
+</body>
+</html>
